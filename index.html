@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manutenção Automotiva RS</title>
+<meta name="theme-color" content="#090b10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RS Oficina">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/logo_rs.png">
+<link rel="icon" href="assets/logo_rs.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <div class="login-box">
+    <div class="logo-circle"><img src="assets/logo_rs.png" alt="RS" onerror="this.outerHTML='<b>RS</b>'"></div>
+    <h1>MANUTENÇÃO<br>AUTOMOTIVA <span>RS</span></h1>
+    <form id="login-form" autocomplete="on">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Digite a senha" required>
+      <button class="btn primary block" type="submit">Entrar</button>
+      <p id="login-err" class="err"></p>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side"></aside>
+  <div id="content">
+    <header id="top"></header>
+    <main id="view"></main>
+  </div>
+  <nav id="tabbar"></nav>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast"></div>
+<div id="busy" class="hidden"><div class="spin"></div><p>Aguarde…</p></div>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="js/config.js"></script>
+<script defer src="js/ui.js"></script>
+<script defer src="js/api.js"></script>
+<script defer src="js/pdf.js"></script>
+<script defer src="js/views.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>
