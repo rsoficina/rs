@@ -1,0 +1,14 @@
+MANUTENÇÃO AUTOMOTIVA RS — PACOTE DE ASSETS
+
+Arquivos em PNG com canal alfa (RGBA). Os ícones e elementos isolados mantêm
+o fundo transparente. Logos, cards e banner preservam seus fundos gráficos
+originais quando o fundo faz parte do próprio elemento visual.
+
+Sugestão:
+- Use os arquivos logo_* no cabeçalho e na identidade do aplicativo.
+- Use banner_principal.png na área de destaque.
+- Use card_*.png como cards prontos ou referência visual.
+- Use icone_*.png nos menus e botões.
+- Use detalhe_*.png, selo_* e faixa_* como elementos decorativos.
+
+Todos os arquivos foram exportados individualmente a partir da arte gerada.
