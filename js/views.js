@@ -6,7 +6,7 @@ const Views = {};
 const STATUS_OS = ["Aberta", "Em execução", "Concluída", "Entregue"];
 const STATUS_AG = ["Agendado", "Em execução", "Aguardando peça", "Pronto", "Entregue"];
 const TIPOS_INT = ["Corretiva", "Preventiva", "Corretiva e Preventiva"];
-const ORIGENS = ["Cliente - aquisição local", "Cliente - aquisição online", "Oficina (cortesia)", "Oficina (cobrada)"];
+const ORIGENS = ["Cliente - aquisição local", "Cliente - aquisição online", "Oficina"];
 
 const go = h => { location.hash = h; };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -295,7 +295,7 @@ function osForm(id, q) {
   S.form = base || {
     id: "", numero: API.proximoNumero("Ordens", "OS"), clienteId: (q && q.get("cliente")) || "", veiculoId: "",
     entrada: hoje(), execIni: "", execFim: "", km: "", queixa: "", servicos: [], pecas: [], proxTroca: "",
-    maoObra: "", descPct: "", descLabel: "Desconto", pecasValor: "", total: 0, status: "Aberta", criado: ""
+    maoObra: "", descPct: "", pecasValor: "", total: 0, status: "Aberta", criado: ""
   };
   const f = S.form;
   if (!f.servicos) f.servicos = []; if (!f.pecas) f.pecas = [];
@@ -314,6 +314,7 @@ function osForm(id, q) {
 }
 
 function desenharOs() {
+  (S.form.pecas || []).forEach(p => { if (String(p.origem || "").startsWith("Oficina")) p.origem = "Oficina"; });
   const f = S.form;
   setTop(f.numero, "#/os");
   const catalogo = API.db.Servicos.slice().sort(porNome);
@@ -348,14 +349,10 @@ function desenharOs() {
     </div>
 
     <div class="card">${tit("gear", "Serviços executados")}
-      <p class="small muted" style="margin-top:0">Serviços marcados como <b>cortesia</b> saem no PDF na seção "Serviços realizados como cortesia".</p>
       ${f.servicos.map((s, i) => `
         <div class="subcard"><div class="head"><span>Serviço ${i + 1}</span><button type="button" class="btn sm danger" data-act="delItem" data-lista="servicos" data-i="${i}">Remover</button></div>
           ${campo("Título", "", s.titulo, { k: `servicos.${i}.titulo`, ph: "Ex.: Substituição do retentor traseiro do virabrequim" })}
-          <div class="grid2">
-            ${seletor("Tipo de intervenção", "", s.tipo, TIPOS_INT, { k: `servicos.${i}.tipo` })}
-            <label class="chk" style="margin-top:22px"><input type="checkbox" data-k="servicos.${i}.cortesia" ${s.cortesia ? "checked" : ""}> Cortesia (sem cobrança)</label>
-          </div>
+          ${seletor("Tipo de intervenção", "", s.tipo, TIPOS_INT, { k: `servicos.${i}.tipo` })}
           ${campo("Descrição do que foi feito (uma linha por item)", "", s.descricao, { type: "textarea", k: `servicos.${i}.descricao`, rows: 4 })}
         </div>`).join("")}
       <div class="row">
@@ -364,8 +361,8 @@ function desenharOs() {
       </div>
     </div>
 
-    <div class="card">${tit("info", "Próxima troca recomendada")}
-      ${campo("Recomendação", "", f.proxTroca, { type: "textarea", k: "proxTroca", rows: 2, ph: "Ex.: Próxima troca do fluido: 159.643 km (intervalo de 40.000 a 60.000 km ou 3 anos)" })}
+    <div class="card">${tit("info", "Próxima revisão recomendada (opcional)")}
+      ${campo("Recomendação (deixe em branco para não aparecer no PDF)", "", f.proxTroca, { type: "textarea", k: "proxTroca", rows: 2, ph: "Ex.: Revisão aos 60.000 km ou em 6 meses" })}
     </div>
 
     <div class="card">${tit("box", "Peças e insumos utilizados")}
@@ -382,19 +379,16 @@ function desenharOs() {
 
     <div class="card">${tit("dollar", "Resumo financeiro e fechamento")}
       <div class="grid2">
-        ${campo("Mão de obra (tabela) R$", "", f.maoObra, { k: "maoObra", inputmode: "decimal", extra: 'data-calc="1"' })}
+        ${campo("Mão de obra R$", "", f.maoObra, { k: "maoObra", inputmode: "decimal", extra: 'data-calc="1"' })}
         ${campo("Desconto %", "", f.descPct, { k: "descPct", inputmode: "decimal", extra: 'data-calc="1"' })}
       </div>
-      <div class="grid2">
-        ${campo("Nome do desconto", "", f.descLabel, { k: "descLabel", ph: "Ex.: Desconto Especial Familiar" })}
-        ${campo("Peças cobradas R$", "", f.pecasValor, { k: "pecasValor", inputmode: "decimal", extra: 'data-calc="1"' })}
-      </div>
+      ${campo("Valor das peças R$", "", f.pecasValor, { k: "pecasValor", inputmode: "decimal", extra: 'data-calc="1"' })}
       <div class="total"><span>Valor final a pagar</span><b id="tot">${brl(f.total)}</b></div>
     </div>
 
     <div class="stickybar">
       <button class="btn primary" data-act="salvarOs">Salvar</button>
-      <button class="btn" data-act="pdfOs">PDF da nota</button>
+      <button class="btn" data-act="pdfOs">${PDF.atual("Ordens", f) ? "Ver PDF da nota" : "Gerar PDF da nota"}</button>
       <button class="btn" data-act="relOs">Relatório com fotos</button>
       <button class="btn" data-act="agendarOs">Agendar</button>
       ${f.id ? `<button class="btn danger" data-act="excluirOs">Excluir</button>` : ""}
@@ -408,13 +402,13 @@ A.osNovoCliente = () => modalCliente(null, c => { S.form.clienteId = c.id; A.osC
 A.osNovoVeiculo = () => modalVeiculo(S.form.clienteId, null, v => { S.form.veiculoId = v.id; S.form.km = v.km || S.form.km; S.redraw(); });
 A.addItem = el => {
   const l = el.dataset.lista;
-  S.form[l].push(l === "servicos" ? { titulo: "", tipo: "Corretiva", cortesia: false, descricao: "" } : { descricao: "", origem: ORIGENS[0], fornecedor: "" });
+  S.form[l].push(l === "servicos" ? { titulo: "", tipo: "Corretiva", descricao: "" } : { descricao: "", origem: ORIGENS[0], fornecedor: "" });
   S.redraw();
 };
 A.delItem = el => { S.form[el.dataset.lista].splice(+el.dataset.i, 1); S.redraw(); };
 A.addCatalogo = el => {
   const s = API.porId("Servicos", el.value); if (!s) return;
-  S.form.servicos.push({ titulo: s.nome, tipo: s.tipo || "Corretiva", cortesia: false, descricao: s.descricao || "" });
+  S.form.servicos.push({ titulo: s.nome, tipo: s.tipo || "Corretiva", descricao: s.descricao || "" });
   if (!num(S.form.maoObra) && num(s.valor)) S.form.maoObra = String(num(s.valor));
   else if (num(s.valor)) S.form.maoObra = String(num(S.form.maoObra) + num(s.valor));
   S.calc(); S.redraw();
@@ -438,8 +432,9 @@ async function salvarOsForm() {
 A.salvarOs = async () => { if (await salvarOsForm()) { toast("OS salva", "ok"); S.redraw(); } };
 A.pdfOs = async () => {
   const os = await salvarOsForm(); if (!os) return;
-  busy(true, "Gerando PDF…");
-  try { await PDF.nota(os); } catch (e) { toast(e.message, "err"); } finally { busy(false); }
+  try { await PDF.abrir("Ordens", os.id); } catch (e) { toast(e.message, "err"); }
+  const r = API.porId("Ordens", os.id); if (r) { S.form.pdfId = r.pdfId; S.form.pdfHash = r.pdfHash; }
+  S.redraw();
 };
 A.relOs = async () => { const os = await salvarOsForm(); if (os) go("#/relatorios/new?os=" + os.id); };
 A.agendarOs = async () => {
@@ -551,7 +546,7 @@ function desenharOrc() {
 
     <div class="stickybar">
       <button class="btn primary" data-act="salvarOrc">Salvar</button>
-      <button class="btn" data-act="pdfOrc">PDF do orçamento</button>
+      <button class="btn" data-act="pdfOrc">${PDF.atual("Orcamentos", f) ? "Ver PDF do orçamento" : "Gerar PDF do orçamento"}</button>
       <button class="btn" data-act="orcParaOs">Virar OS</button>
       ${f.id ? `<button class="btn danger" data-act="excluirOrc">Excluir</button>` : ""}
     </div>`;
@@ -585,8 +580,9 @@ async function salvarOrcForm() {
 A.salvarOrc = async () => { if (await salvarOrcForm()) { toast("Orçamento salvo", "ok"); S.redraw(); } };
 A.pdfOrc = async () => {
   const o = await salvarOrcForm(); if (!o) return;
-  busy(true, "Gerando PDF…");
-  try { await PDF.orcamento(o); } catch (e) { toast(e.message, "err"); } finally { busy(false); }
+  try { await PDF.abrir("Orcamentos", o.id); } catch (e) { toast(e.message, "err"); }
+  const r = API.porId("Orcamentos", o.id); if (r) { S.form.pdfId = r.pdfId; S.form.pdfHash = r.pdfHash; }
+  S.redraw();
 };
 A.orcParaOs = async () => {
   const o = await salvarOrcForm(); if (!o) return;
@@ -602,9 +598,9 @@ A.orcParaOs = async () => {
   try {
     const os = await API.salvar("Ordens", {
       numero: API.proximoNumero("Ordens", "OS"), clienteId: o.clienteId, veiculoId: o.veiculoId, entrada: hoje(), execIni: "", execFim: "",
-      km: vei.km || "", queixa: "", servicos: servs.map(i => ({ titulo: i.descricao, tipo: "Corretiva", cortesia: false, descricao: "" })),
-      pecas: pecas.map(i => ({ descricao: ((num(i.qtd) || 1) > 1 ? i.qtd + "x " : "") + i.descricao, origem: "Oficina (cobrada)" })),
-      proxTroca: "", maoObra: String(arred(mo)), descPct: pct ? String(pct) : "", descLabel: "Desconto", pecasValor: String(arred(pv)),
+      km: vei.km || "", queixa: "", servicos: servs.map(i => ({ titulo: i.descricao, tipo: "Corretiva", descricao: "" })),
+      pecas: pecas.map(i => ({ descricao: ((num(i.qtd) || 1) > 1 ? i.qtd + "x " : "") + i.descricao, origem: "Oficina" })),
+      proxTroca: "", maoObra: String(arred(mo)), descPct: pct ? String(pct) : "", pecasValor: String(arred(pv)),
       total: arred(alvo), status: "Aberta"
     });
     await API.salvar("Orcamentos", { ...o, status: "Aprovado" });
@@ -824,7 +820,44 @@ A.editarServico = el => modalServico(API.porId("Servicos", el.dataset.id));
 // ------------------------------------------------------------------
 //  RELATÓRIOS DE REPAROS (fotos antes/depois)
 // ------------------------------------------------------------------
-Views.relatorios = (id, q) => (id ? relForm(id === "new" ? null : id, q) : listaRel());
+Views.relatorios = (id, q, acao) => {
+  if (!id) return listaRel();
+  if (id === "new") return relForm(null, q);
+  return acao === "editar" ? relForm(id, q) : relVer(id);
+};
+
+// tela de visualização (abre por padrão); a edição fica atrás do botão "Editar"
+function relVer(id) {
+  const r = API.porId("Relatorios", id);
+  if (!r) { go("#/relatorios"); return; }
+  const os = API.porId("Ordens", r.osId) || {}, c = API.cliente(os.clienteId), v = API.veiculo(os.veiculoId);
+  S.form = r; S.calc = null; S.redraw = () => relVer(id);
+  setTop("Relatório", "#/relatorios");
+  const fts = (arr, cls) => (arr || []).map(x => `<div class="foto"><img data-fid="${x}" alt=""><span>Carregando…</span></div>`).join("");
+  $("#view").innerHTML = `
+    <div class="card">${tit("car", esc(r.titulo || "Relatório de reparos"))}
+      <div><b>${esc(c ? c.nome : "?")}</b></div>
+      <div class="small muted">${esc(nomeVeiculoPlaca(v))}${os.numero ? " • " + esc(os.numero) : ""} • ${fmtData(r.data)}</div>
+    </div>
+    ${(r.reparos || []).map((x, i) => `
+      <div class="card"><h3 style="margin:0 0 6px">${i + 1}. ${esc(x.titulo || "Reparo")}</h3>
+        ${x.descricao ? `<p style="white-space:pre-wrap;margin:0 0 8px">${esc(x.descricao)}</p>` : ""}
+        ${(x.antes || []).length ? `<div class="fase-t antes">Fotos antes</div><div class="fotos">${fts(x.antes)}</div>` : ""}
+        ${(x.depois || []).length ? `<div class="fase-t depois">Fotos depois</div><div class="fotos">${fts(x.depois)}</div>` : ""}
+      </div>`).join("")}
+    ${r.obs ? `<div class="card"><b>Observações</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(r.obs)}</p></div>` : ""}
+    <div class="stickybar">
+      <button class="btn primary" data-act="verPdfRel">${PDF.atual("Relatorios", r) ? "Ver PDF" : "Gerar PDF"}</button>
+      <button class="btn" data-act="editarRel">Editar</button>
+      <button class="btn danger" data-act="excluirRel">Excluir</button>
+    </div>`;
+  carregarMiniaturas();
+}
+A.editarRel = () => go("#/relatorios/" + S.form.id + "/editar");
+A.verPdfRel = async () => {
+  try { await PDF.abrir("Relatorios", S.form.id); } catch (e) { toast(e.message, "err"); }
+  S.redraw();
+};
 
 function listaRel() {
   setTop("Relatórios");
@@ -864,7 +897,7 @@ function relForm(id, q) {
 
 function desenharRel() {
   const f = S.form;
-  setTop("Relatório", "#/relatorios");
+  setTop("Relatório", f.id ? "#/relatorios/" + f.id : "#/relatorios");
   const oss = API.db.Ordens.slice().sort((a, b) => String(b.numero).localeCompare(String(a.numero)));
   const opcoesOs = `<option value="">Selecione…</option>` + oss.map(o => {
     const c = API.cliente(o.clienteId), v = API.veiculo(o.veiculoId);
@@ -891,7 +924,7 @@ function desenharRel() {
     <div class="card">${campo("Observações finais", "", f.obs, { type: "textarea", k: "obs", rows: 3 })}</div>
     <div class="stickybar">
       <button class="btn primary" data-act="salvarRel">Salvar</button>
-      <button class="btn" data-act="pdfRel">Gerar PDF</button>
+      <button class="btn" data-act="pdfRel">Salvar e gerar PDF</button>
       ${f.id ? `<button class="btn danger" data-act="excluirRel">Excluir</button>` : ""}
     </div>`;
   carregarMiniaturas();
@@ -953,12 +986,12 @@ async function salvarRelForm() {
     return salvo;
   } catch (e) { toast(e.message, "err"); return null; } finally { busy(false); }
 }
-A.salvarRel = async () => { if (await salvarRelForm()) { toast("Relatório salvo", "ok"); S.redraw(); } };
+A.salvarRel = async () => { const r = await salvarRelForm(); if (r) { toast("Relatório salvo", "ok"); const h = "#/relatorios/" + r.id; if (location.hash === h) render(); else go(h); } };
 A.pdfRel = async () => {
   const r = await salvarRelForm(); if (!r) return;
-  busy(true, "Montando PDF…");
-  try { await PDF.relatorio(r, (a, b) => busy(true, `Carregando fotos ${a} de ${b}…`)); }
-  catch (e) { toast(e.message, "err"); } finally { busy(false); }
+  history.replaceState(null, "", "#/relatorios/" + r.id + "/editar");
+  try { await PDF.abrir("Relatorios", r.id); } catch (e) { toast(e.message, "err"); }
+  go("#/relatorios/" + r.id);
 };
 A.excluirRel = async () => {
   if (!(await confirmar("Excluir este relatório? (as fotos continuam guardadas no Drive)", "Excluir"))) return;

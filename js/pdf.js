@@ -55,125 +55,160 @@ const PDF = {
     return null;
   },
 
-  // ---------- tela "PDF pronto": WhatsApp do cliente, compartilhar, abrir, baixar ----------
-  entregar(F, nome, ctx = {}) {
-    const blob = F.d.output("blob");
+  // ---------------------------------------------------------------
+  //  PDF guardado: "Ver PDF" abre o que já foi gerado; só gera de novo se o conteúdo mudou
+  // ---------------------------------------------------------------
+  hash(tabela, reg) {
+    const estavel = v => {
+      if (v == null) return "";
+      if (Array.isArray(v)) return v.map(estavel);
+      if (typeof v === "object") { const o = {}; Object.keys(v).sort().forEach(k => { o[k] = estavel(v[k]); }); return o; }
+      return String(v);
+    };
+    const tira = (o, fora) => { const c = {}; Object.keys(o || {}).forEach(k => { if (!fora.includes(k)) c[k] = o[k]; }); return c; };
+    const pega = (o, campos) => { const c = {}; campos.forEach(k => { c[k] = (o || {})[k]; }); return c; };
+    const FORA = ["id", "criado", "pdfId", "pdfHash"];
+    const os = tabela === "Relatorios" ? (API.porId("Ordens", reg.osId) || {}) : reg;
+    const cli = pega(API.cliente(os.clienteId), ["nome", "telefone"]);
+    const vei = pega(API.veiculo(os.veiculoId), ["marca", "modelo", "versao", "ano", "cor", "placa", "transmissao", "obs"]);
+    const ctx = { cli, vei };
+    if (tabela === "Relatorios") ctx.os = pega(os, ["numero", "km"]);
+    else if (!num(reg.km)) ctx.kmVeiculo = (API.veiculo(os.veiculoId) || {}).km;      // só conta se o PDF usar o KM do veículo
+    const txt = JSON.stringify(estavel({ reg: tira(reg, FORA), ctx }));
+    let h = 5381;
+    for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + "-" + txt.length;
+  },
+  atual(tabela, reg) { return !!(reg && reg.pdfId && reg.pdfHash && reg.pdfHash === PDF.hash(tabela, reg)); },
+
+  contexto(tabela, reg) {
+    const os = tabela === "Relatorios" ? (API.porId("Ordens", reg.osId) || {}) : reg;
+    const cli = API.cliente(os.clienteId) || {}, vei = API.veiculo(os.veiculoId) || {};
+    const m = { Ordens: ["Nota", "a nota de serviço"], Orcamentos: ["Orcamento", "o orçamento"], Relatorios: ["Relatorio", "o relatório de reparos"] }[tabela];
+    return { cli, vei, nome: PDF.nomeArquivo(m[0], os.numero, cli.nome), ctx: { cliente: cli, rotulo: m[1], veiculo: nomeVeiculo(vei) } };
+  },
+
+  // Abre o PDF já guardado (se o conteúdo não mudou) ou gera, guarda e abre.
+  async abrir(tabela, id, regenerar) {
+    const reg = API.porId(tabela, id);
+    if (!reg) throw new Error("Registro não encontrado.");
+    const c = PDF.contexto(tabela, reg);
+    if (!regenerar && PDF.atual(tabela, reg)) {
+      try {
+        busy(true, "Abrindo o PDF…");
+        const j = await API.call("getPhoto", { fileId: reg.pdfId });
+        const blob = await (await fetch(j.dataUrl)).blob();
+        busy(false);
+        PDF.entregar(blob, c.nome, c.ctx);
+        return;
+      } catch (e) { busy(false); /* o arquivo sumiu do Drive: gera de novo */ }
+    }
+    busy(true, "Gerando o PDF…");
+    try {
+      const fn = { Ordens: "nota", Orcamentos: "orcamento", Relatorios: "relatorio" }[tabela];
+      const blob = await PDF[fn](reg, (a, t) => busy(true, `Carregando fotos ${a} de ${t}…`));
+      await PDF.guardar(tabela, reg, blob, c.nome);
+      busy(false);
+      PDF.entregar(blob, c.nome, c.ctx);
+    } finally { busy(false); }
+  },
+
+  // guarda o PDF numa pasta privada do Drive (a mesma das fotos) para poder abrir depois sem gerar de novo
+  async guardar(tabela, reg, blob, nome) {
+    try {
+      busy(true, "Guardando o PDF…");
+      const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+      const j = await API.call("uploadPhoto", { dataUrl, name: nome });
+      await API.salvar(tabela, { ...API.porId(tabela, reg.id), pdfId: j.fileId, pdfHash: PDF.hash(tabela, reg) });
+    } catch (e) { toast("O PDF foi gerado, mas não consegui guardá-lo para ver depois.", "err"); }
+  },
+
+  // ---------- tela "PDF pronto": enviar no WhatsApp, ver, baixar ----------
+  entregar(blob, nome, ctx = {}) {
     const url = URL.createObjectURL(blob);
     const file = new File([blob], nome, { type: "application/pdf" });
     const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     const cli = ctx.cliente || {};
     const tel = PDF.telWhats(cli.telefone);
-    const primeiro = String(cli.nome || "").trim().split(/\s+/)[0] || "cliente";
-    let linkDrive = null;
+    const primeiro = String(cli.nome || "").trim().split(/\s+/)[0] || "";
+    const msg = `Olá${primeiro ? ", " + primeiro : ""}! Segue ${ctx.rotulo || "o documento"}${ctx.veiculo ? " do " + ctx.veiculo : ""} — Manutenção Automotiva RS.`;
 
     openModal({
       title: "PDF pronto",
       body: `<p class="muted small" style="margin-top:0">${esc(nome)}</p>
         <div class="row" style="flex-direction:column;align-items:stretch">
-          ${tel
-            ? `<button type="button" class="btn primary" id="pdf-wa">Enviar no WhatsApp de ${esc(primeiro)}</button>`
-            : `<p class="small muted" style="margin:0">${cli.telefone ? "O telefone do cliente parece incompleto (falta o DDD)." : "Cadastre o telefone do cliente para enviar direto pelo WhatsApp."}</p>`}
-          ${podeCompartilhar ? `<button type="button" class="btn" id="pdf-share">Compartilhar o arquivo…</button>` : ""}
-          <a class="btn" href="${url}" target="_blank" rel="noopener">Abrir / visualizar</a>
+          <button type="button" class="btn primary" id="pdf-wa">Enviar no WhatsApp</button>
+          <a class="btn" href="${url}" target="_blank" rel="noopener">Ver PDF</a>
           <a class="btn" href="${url}" download="${esc(nome)}">Baixar arquivo</a>
         </div>
-        ${tel ? `<p class="small muted" style="margin-bottom:0">O WhatsApp envia o PDF como link (o arquivo fica salvo no seu Drive).</p>` : ""}`,
+        <p class="small muted" style="margin-bottom:0">${podeCompartilhar
+          ? `Vai abrir a lista de aplicativos do celular: escolha o <b>WhatsApp</b>${cli.nome ? ` e o contato <b>${esc(cli.nome)}</b>${cli.telefone ? " (" + esc(cli.telefone) + ")" : ""}` : ""}. O PDF e o texto já vão prontos.`
+          : `Neste aparelho o PDF é baixado${tel ? " e a conversa do cliente abre no WhatsApp com o texto pronto; é só anexar o arquivo baixado" : ""}.`}</p>`,
       buttons: [{ label: "Fechar" }],
-      onOpen: (box, fechar) => {
-        const sh = $("#pdf-share", box);
-        if (sh) sh.onclick = async () => { try { await navigator.share({ files: [file], title: nome }); } catch (e) { /* cancelado */ } };
-        const wa = $("#pdf-wa", box);
-        if (wa) wa.onclick = async () => {
-          try {
-            if (!linkDrive) {
-              busy(true, "Enviando o PDF para o Drive…");
-              const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
-              const j = await API.call("uploadPdf", { dataUrl, name: nome });
-              linkDrive = j.url;
-            }
-            const msg = `Olá, ${primeiro}! Segue ${ctx.rotulo || "o documento"}${ctx.veiculo ? " do " + ctx.veiculo : ""} — Manutenção Automotiva RS:\n${linkDrive}`;
-            const href = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
-            busy(false);
-            fechar();
-            openModal({
-              title: "Tudo pronto",
-              body: `<p style="margin-top:0">O PDF foi salvo no Drive. Toque no botão para abrir a conversa com <b>${esc(cli.nome)}</b> no WhatsApp; a mensagem já vai com o link.</p>
-                <a class="btn primary block" href="${href}" target="_blank" rel="noopener">Abrir WhatsApp</a>`,
-              buttons: [{ label: "Fechar" }]
-            });
-          } catch (e) { busy(false); toast(e.message, "err"); }
+      onOpen: box => {
+        $("#pdf-wa", box).onclick = async () => {
+          if (podeCompartilhar) {
+            try { await navigator.share({ files: [file], text: msg, title: nome }); } catch (e) { /* cancelado */ }
+            return;
+          }
+          const a = document.createElement("a"); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+          window.open(`https://wa.me/${tel || ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
         };
       }
     });
   },
 
   // ---------------------------------------------------------------
-  //  NOTA DE SERVIÇO
+  //  NOTA DE SERVIÇO  (devolve o PDF pronto, como Blob)
   // ---------------------------------------------------------------
   async nota(os) {
     const cli = API.cliente(os.clienteId) || {}, vei = API.veiculo(os.veiculoId) || {};
     const F = await PDF.nova("RELATÓRIO TÉCNICO DE SERVIÇOS");
+    const cel = (rot, val) => (String(val == null ? "" : val).trim() ? [rot, String(val).trim()] : null);
 
-    // identificação
+    // identificação (campos opcionais vazios não aparecem)
     F.secao("IDENTIFICAÇÃO DO VEÍCULO", "car");
     const c1 = F.novoCard();
-    const esq = [["Cliente:", cli.nome || "-"], ["Veículo:", PDF.veiculoLinha(vei) || "-"]];
-    if (vei.transmissao) esq.push(["Transmissão:", vei.transmissao]);
-    if (vei.cor) esq.push(["Cor:", vei.cor]);
-    const dir = [];
-    if (cli.telefone) dir.push(["Telefone:", cli.telefone]);
-    dir.push(["Placa:", vei.placa || "-"]);
-    dir.push(["Quilometragem:", PDF.kmTxt(os.km || vei.km) || "-"]);
-    // alinha: a placa fica na linha do veículo e o KM na linha seguinte
-    const par = [];
-    par.push([esq[0], cli.telefone ? dir[0] : null]);
-    par.push([esq[1], dir[cli.telefone ? 1 : 0]]);
-    par.push([esq[2] || null, dir[cli.telefone ? 2 : 1]]);
-    for (let i = 3; i < esq.length; i++) par.push([esq[i], null]);
-    par.forEach(([a, b]) => { if (a || b) F.dados(c1, a, b); });
+    const E = [cel("Cliente:", cli.nome || "-"), cel("Veículo:", PDF.veiculoLinha(vei) || "-"), cel("Transmissão:", vei.transmissao), cel("Cor:", vei.cor)];
+    const D = [cel("Telefone:", cli.telefone), cel("Placa:", vei.placa), cel("Quilometragem:", PDF.kmTxt(os.km || vei.km))];
+    for (let i = 0; i < 4; i++) if (E[i] || D[i]) F.dados(c1, E[i], D[i]);
     if (vei.obs) F.dados(c1, ["Observações:", vei.obs], null, { cheio: true });
-    F.dados(c1, ["Data de entrada:", fmtData(os.entrada) || "-"],
-      (os.execIni || os.execFim) ? ["Período de execução:", os.execIni && os.execFim ? `${fmtData(os.execIni)} a ${fmtData(os.execFim)}` : fmtData(os.execIni || os.execFim)] : null,
-      { divisor: true });
+    const periodo = os.execIni && os.execFim ? `${fmtData(os.execIni)} a ${fmtData(os.execFim)}` : fmtData(os.execIni || os.execFim);
+    const entrada = cel("Data de entrada:", fmtData(os.entrada)), exec = cel("Período de execução:", periodo);
+    if (entrada || exec) F.dados(c1, entrada, exec, { divisor: true });
     F.fimCard();
 
-    // diagnóstico
-    F.secao("DIAGNÓSTICO E QUEIXA PRINCIPAL", "lupa");
-    const c2 = F.novoCard();
-    F.ponto(c2, "Relato do Cliente:", os.queixa || "-");
-    if (os.diagnostico) F.ponto(c2, "Diagnóstico técnico:", os.diagnostico);
-    F.fimCard();
+    // diagnóstico (só se houver relato ou diagnóstico)
+    if (String(os.queixa || "").trim() || String(os.diagnostico || "").trim()) {
+      F.secao("DIAGNÓSTICO E QUEIXA PRINCIPAL", "lupa");
+      const c2 = F.novoCard();
+      if (String(os.queixa || "").trim()) F.ponto(c2, "Relato do Cliente:", os.queixa.trim());
+      if (String(os.diagnostico || "").trim()) F.ponto(c2, "Diagnóstico técnico:", os.diagnostico.trim());
+      F.fimCard();
+    }
 
     // serviços executados
-    const servs = os.servicos || [];
-    const normais = servs.filter(s => !s.cortesia), cortesias = servs.filter(s => s.cortesia);
-    let n = 0;
-    if (normais.length) {
+    const servs = (os.servicos || []).filter(s => String(s.titulo || "").trim() || String(s.descricao || "").trim());
+    if (servs.length) {
       F.secao("SERVIÇOS EXECUTADOS", "gear");
       const c = F.novoCard();
-      normais.forEach((s, i) => F.servico(c, ++n, s.titulo, s.tipo, false, s.descricao, i % 2 === 1));
+      servs.forEach((s, i) => F.servico(c, i + 1, s.titulo, s.tipo, s.descricao, i % 2 === 1));
       F.fimCard();
     }
-    if (os.proxTroca) { F.aviso(os.proxTroca); }
-    if (cortesias.length) {
-      F.secao("SERVIÇOS REALIZADOS COMO CORTESIA", "star");
-      const c = F.novoCard();
-      cortesias.forEach((s, i) => F.servico(c, ++n, s.titulo, s.tipo, true, s.descricao, i % 2 === 1));
-      F.fimCard();
-    }
+    if (String(os.proxTroca || "").trim()) F.aviso("Próxima revisão recomendada: " + os.proxTroca.trim());
 
-    // peças
-    const pecas = os.pecas || [];
+    // peças e insumos
+    const pecas = (os.pecas || []).filter(p => String(p.descricao || "").trim());
     if (pecas.length) {
       F.secao("PEÇAS E INSUMOS UTILIZADOS", "box");
       const c = F.novoCard();
+      const grupo = p => (String(p.origem || "").startsWith("Oficina") ? "Oficina" : p.origem);
       [
         ["Cliente - aquisição local", "Peças Fornecidas pelo Cliente — Aquisição Local"],
         ["Cliente - aquisição online", "Peças Fornecidas pelo Cliente — Aquisição Online (Internet)"],
-        ["Oficina (cortesia)", "Peças e Insumos — Oficina (Cortesia)"],
-        ["Oficina (cobrada)", "Peças e Insumos — Oficina (Cobrados)"]
+        ["Oficina", "Peças e Insumos — Oficina"]
       ].forEach(([chave, rot]) => {
-        const itens = pecas.filter(p => p.origem === chave && String(p.descricao || "").trim());
+        const itens = pecas.filter(p => grupo(p) === chave);
         if (!itens.length) return;
         const forn = [...new Set(itens.map(p => String(p.fornecedor || "").trim()).filter(Boolean))];
         F.grupoPecas(c, rot + (forn.length ? ` (Fornecedor: ${forn.join(", ")})` : ""));
@@ -186,13 +221,13 @@ const PDF = {
     F.secao("RESUMO FINANCEIRO E FECHAMENTO", "dollar");
     const cf = F.novoCard(PDF.COR.branco);
     const mo = num(os.maoObra), pct = num(os.descPct), desc = mo * pct / 100, pv = num(os.pecasValor);
-    F.finLinha(cf, "Valor Total de Mão de Obra (Tabela)", brl(mo));
-    if (pct > 0) F.finLinha(cf, `${os.descLabel || "Desconto"} (${String(pct).replace(".", ",")}%)`, "- " + brl(desc));
-    F.finLinha(cf, pv > 0 ? "Peças e Fluidos cobrados" : "Peças e Fluidos (fornecidos pelo cliente / cortesia)", brl(pv));
+    if (mo > 0) F.finLinha(cf, "Valor Total de Mão de Obra", brl(mo));
+    if (pct > 0) F.finLinha(cf, `Desconto (${String(pct).replace(".", ",")}%)`, "- " + brl(desc));
+    if (pv > 0) F.finLinha(cf, "Peças e Fluidos", brl(pv));
     F.finTotal(cf, "VALOR FINAL A PAGAR", brl(os.total != null && os.total !== "" ? os.total : mo - desc + pv));
     F.fimCard();
 
-    PDF.entregar(F.render(), PDF.nomeArquivo("Nota", os.numero, cli.nome), { cliente: cli, rotulo: "a nota de serviço", veiculo: nomeVeiculo(vei) });
+    return F.render().d.output("blob");
   },
 
   // ---------------------------------------------------------------
@@ -201,19 +236,22 @@ const PDF = {
   async orcamento(o) {
     const cli = API.cliente(o.clienteId) || {}, vei = API.veiculo(o.veiculoId) || {};
     const F = await PDF.nova(`ORÇAMENTO Nº ${o.numero || ""}`);
+    const cel = (rot, val) => (String(val == null ? "" : val).trim() ? [rot, String(val).trim()] : null);
 
     F.secao("IDENTIFICAÇÃO", "car");
     const c1 = F.novoCard();
-    F.dados(c1, ["Cliente:", cli.nome || "-"], cli.telefone ? ["Telefone:", cli.telefone] : null);
-    F.dados(c1, ["Veículo:", PDF.veiculoLinha(vei) || "-"], ["Placa:", vei.placa || "-"]);
-    F.dados(c1, vei.transmissao ? ["Transmissão:", vei.transmissao] : null, ["Quilometragem:", PDF.kmTxt(o.km || vei.km) || "-"]);
-    F.dados(c1, ["Data:", fmtData(o.data) || "-"], o.validade ? ["Válido até:", fmtData(o.validade)] : null, { divisor: true });
+    const E = [cel("Cliente:", cli.nome || "-"), cel("Veículo:", PDF.veiculoLinha(vei) || "-"), cel("Transmissão:", vei.transmissao)];
+    const D = [cel("Telefone:", cli.telefone), cel("Placa:", vei.placa), cel("Quilometragem:", PDF.kmTxt(o.km || vei.km))];
+    for (let i = 0; i < 3; i++) if (E[i] || D[i]) F.dados(c1, E[i], D[i]);
+    const dt = cel("Data:", fmtData(o.data)), vl = cel("Válido até:", fmtData(o.validade));
+    if (dt || vl) F.dados(c1, dt, vl, { divisor: true });
     F.fimCard();
 
+    const itens = (o.itens || []).filter(i => String(i.descricao || "").trim());
     F.secao("ITENS DO ORÇAMENTO", "gear");
     const c2 = F.novoCard();
     let bruto = 0;
-    (o.itens || []).forEach((it, i) => {
+    itens.forEach((it, i) => {
       const q = num(it.qtd) || 1, v = num(it.valor), sub = q * v; bruto += sub;
       F.itemOrc(c2, i + 1, it.descricao, `${it.tipo || "Serviço"} • ${String(q).replace(".", ",")} × ${brl(v)}`, brl(sub), i % 2 === 1);
     });
@@ -229,10 +267,8 @@ const PDF = {
     F.finTotal(cf, "TOTAL DO ORÇAMENTO", brl(bruto - desc));
     F.fimCard();
 
-    if (o.obs) F.aviso(o.obs);
-    if (o.validade) F.aviso(`Orçamento válido até ${fmtData(o.validade)}. Valores sujeitos a alteração após essa data.`);
-
-    PDF.entregar(F.render(), PDF.nomeArquivo("Orcamento", o.numero, cli.nome), { cliente: cli, rotulo: "o orçamento", veiculo: nomeVeiculo(vei) });
+    if (String(o.obs || "").trim()) F.aviso(o.obs.trim());
+    return F.render().d.output("blob");
   },
 
   // ---------------------------------------------------------------
@@ -242,6 +278,7 @@ const PDF = {
     const os = API.porId("Ordens", rel.osId) || {};
     const cli = API.cliente(os.clienteId) || {}, vei = API.veiculo(os.veiculoId) || {};
     const F = await PDF.nova((rel.titulo || "RELATÓRIO DE REPAROS").toUpperCase());
+    const cel = (rot, val) => (String(val == null ? "" : val).trim() ? [rot, String(val).trim()] : null);
 
     // baixa as fotos que ainda não estão em memória
     const todas = [];
@@ -256,24 +293,25 @@ const PDF = {
 
     F.secao("IDENTIFICAÇÃO DO VEÍCULO", "car");
     const c1 = F.novoCard();
-    F.dados(c1, ["Cliente:", cli.nome || "-"], ["Ordem de serviço:", os.numero || "-"]);
-    F.dados(c1, ["Veículo:", PDF.veiculoLinha(vei) || "-"], ["Placa:", vei.placa || "-"]);
-    F.dados(c1, ["Data do relatório:", fmtData(rel.data) || "-"], num(os.km) ? ["Quilometragem:", PDF.kmTxt(os.km)] : null);
+    F.dados(c1, cel("Cliente:", cli.nome || "-"), cel("Ordem de serviço:", os.numero));
+    F.dados(c1, cel("Veículo:", PDF.veiculoLinha(vei) || "-"), cel("Placa:", vei.placa));
+    const dr = cel("Data do relatório:", fmtData(rel.data)), km = cel("Quilometragem:", PDF.kmTxt(os.km));
+    if (dr || km) F.dados(c1, dr, km);
     F.fimCard();
 
     F.secao("REGISTRO DOS REPAROS", "gear");
     (rel.reparos || []).forEach((r, i) => {
       const c = F.novoCard();
-      F.servico(c, i + 1, r.titulo || "Reparo", "", false, r.descricao, false, (r.antes || []).length + (r.depois || []).length > 0);
+      const nFotos = (r.antes || []).length + (r.depois || []).length;
+      F.servico(c, i + 1, r.titulo || "Reparo", "", r.descricao, false, nFotos > 0);
       const A = r.antes || [], P = r.depois || [];
       for (let j = 0; j < Math.max(A.length, P.length); j++) {
         F.fotoPar(c, A[j] ? dados.get(A[j]) : null, P[j] ? dados.get(P[j]) : null);
       }
       F.fimCard();
     });
-    if (rel.obs) F.aviso(rel.obs);
-
-    PDF.entregar(F.render(), PDF.nomeArquivo("Relatorio", os.numero, cli.nome), { cliente: cli, rotulo: "o relatório de reparos", veiculo: nomeVeiculo(vei) });
+    if (String(rel.obs || "").trim()) F.aviso(rel.obs.trim());
+    return F.render().d.output("blob");
   }
 };
 
@@ -291,9 +329,11 @@ class Folha {
     this.hdrH = dim(A.header, 32);
     this.ftrH = dim(A.footer, 14);
     this.barH = 11;
+    this.cmpH = 17;                                   // cabeçalho compacto (página 2 em diante)
     this.top = this.hdrH + this.barH + 5;
     this.bottom = PDF.H - this.ftrH - 4;
   }
+  topo(pagina) { return (pagina === 0 ? this.hdrH : this.cmpH) + this.barH + 5; }
 
   // ---- medição ----
   fonte(size, estilo) { this.d.setFont("helvetica", estilo || "normal"); this.d.setFontSize(size); }
@@ -333,6 +373,7 @@ class Folha {
 
   // linha com 1 ou 2 campos "Rótulo: valor"
   dados(c, a, b, o = {}) {
+    if (!a && !b) return;
     const tam = 9.4, lh = this.lh(tam);
     const esqX = 5, dirX = 100;
     // largura do rótulo se ajusta ao texto ("Período de execução:" é maior que "Placa:")
@@ -381,10 +422,10 @@ class Folha {
   }
 
   // linha numerada: título em negrito + descrição(ões) com bolinha amarela
-  servico(c, n, titulo, tipo, cortesia, descricao, alt, keep) {
+  servico(c, n, titulo, tipo, descricao, alt, keep) {
     const tT = 9.4, tD = 8.5, lhT = this.lh(tT), lhD = this.lh(tD);
     const wT = 188 - 13 - 4, wD = wT - 5;
-    const tit = `${titulo || "Serviço"}${tipo ? ` (Intervenção ${tipo})` : ""}${cortesia ? " — CORTESIA" : ""}`;
+    const tit = `${titulo || "Serviço"}${tipo ? ` (Intervenção ${tipo})` : ""}`;
     const lt = this.quebra(tit, tT, "bold", wT);
     const paras = String(descricao || "").split(/\n+/).map(s => s.trim()).filter(Boolean).map(p => this.quebra(p, tD, "normal", wD));
     let h = 2.5 + lt.length * lhT + 2.3;
@@ -527,16 +568,34 @@ class Folha {
   // ---- moldura de cada página ----
   moldura(pg, total) {
     const d = this.d, W = PDF.W, C = PDF.COR, A = this.A;
-    // cabeçalho
-    if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
-    else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
-    if (A.logo) d.addImage(A.logo.data, "PNG", 8, (this.hdrH - 29) / 2, 29, 29, "i_logo", "FAST");
-    if (A.nome) {
-      const p = d.getImageProperties(A.nome.data), nw = 84, nh = nw * p.height / p.width;
-      d.addImage(A.nome.data, "PNG", 41, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+    const hh = pg === 1 ? this.hdrH : this.cmpH;
+    if (pg === 1) {
+      // cabeçalho completo
+      if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
+      else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
+      if (A.logo) d.addImage(A.logo.data, "PNG", 8, (this.hdrH - 29) / 2, 29, 29, "i_logo", "FAST");
+      if (A.nome) {
+        const p = d.getImageProperties(A.nome.data), nw = 84, nh = nw * p.height / p.width;
+        d.addImage(A.nome.data, "PNG", 41, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+      }
+    } else {
+      // cabeçalho compacto: faixa escura com as cores da marca, logo e nome
+      d.setFillColor(...C.escuro); d.rect(0, 0, W, hh, "F");
+      d.setFillColor(...C.am);
+      d.lines([[17, 0], [-7, hh], [-10, 0]], 0, 0, [1, 1], "F", true);
+      d.setFillColor(170, 172, 178);
+      d.lines([[3.2, 0], [-7, hh], [-3.2, 0]], 19, 0, [1, 1], "F", true);
+      d.setFillColor(...C.am);
+      d.lines([[9, 0], [-7, hh], [-9, 0]], W - 22, 0, [1, 1], "F", true);
+      d.lines([[5, 0], [-7, hh], [-5, 0]], W - 9, 0, [1, 1], "F", true);
+      if (A.logo) d.addImage(A.logo.data, "PNG", 24, (hh - 13.4) / 2, 13.4, 13.4, "i_logo", "FAST");
+      if (A.nome) {
+        const p = d.getImageProperties(A.nome.data), nh = 12, nw = nh * p.width / p.height;
+        d.addImage(A.nome.data, "PNG", 42, (hh - nh) / 2, nw, nh, "i_nome", "FAST");
+      }
     }
     // barra de título
-    const y0 = this.hdrH;
+    const y0 = hh;
     d.setFillColor(...C.escuro); d.rect(0, y0, W, this.barH, "F");
     d.setFillColor(...C.am);
     d.lines([[7, 0], [-4, this.barH], [-3, 0]], 0, y0, [1, 1], "F", true);            // faixa esquerda
@@ -561,14 +620,14 @@ class Folha {
 
   // ---- paginação ----
   paginar() {
-    const pgs = [[]]; let y = this.top;
+    const pgs = [[]]; let y = this.topo(0);
     const its = this.itens;
     for (let i = 0; i < its.length; i++) {
       const it = its[i];
       let need = it.h;
       if (it.keep && its[i + 1]) need += its[i + 1].h;
-      if (y + need > this.bottom && y > this.top + 0.01) { pgs.push([]); y = this.top; }
-      if (it.gap && y === this.top) continue;
+      if (y + need > this.bottom && y > this.topo(pgs.length - 1) + 0.01) { pgs.push([]); y = this.topo(pgs.length - 1); }
+      if (it.gap && y === this.topo(pgs.length - 1)) continue;
       pgs[pgs.length - 1].push({ it, y });
       y += it.h;
     }

@@ -1,6 +1,6 @@
 // Service worker simples: deixa o app abrir rápido e funcionar o "casco" offline.
 // Rede primeiro (para você sempre receber a versão nova), cache como reserva.
-const CACHE = "rs-oficina-v3";
+const CACHE = "rs-oficina-v4";
 const SHELL = [
   "./", "./index.html", "./css/style.css",
   "./js/config.js", "./js/ui.js", "./js/api.js", "./js/pdf.js", "./js/views.js", "./js/app.js",

@@ -130,9 +130,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .subcard .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700;color:#e8ebf0}
 .total{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:800;padding:10px 0 0;border-top:1px solid var(--line);margin-top:6px}
 .total b{color:var(--y)}
-.stickybar{position:sticky;bottom:calc(74px + var(--safe-b));z-index:15;display:flex;gap:8px;flex-wrap:wrap;padding:10px;margin-top:10px;border:1px solid var(--line);border-radius:16px;background:#0c0f15f2;backdrop-filter:blur(10px)}
+.stickybar{position:static;margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;padding:10px;margin-top:10px;border:1px solid var(--line);border-radius:16px;background:#0c0f15f2;backdrop-filter:blur(10px)}
 .stickybar .btn{flex:1;min-width:130px}
-@media (min-width:900px){.stickybar{bottom:12px}}
 
 /* agenda */
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}

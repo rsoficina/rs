@@ -1,7 +1,7 @@
 # RS Oficina — sistema de gestão (gratuito)
 
 App web (funciona como aplicativo no iPhone e abre no computador) que usa o **Google Planilhas** como banco de dados,
-o **Google Drive** para fotos e PDFs enviados, e o **GitHub Pages** para hospedar. Custo: R$ 0.
+o **Google Drive** para guardar fotos e PDFs gerados (pasta privada), e o **GitHub Pages** para hospedar. Custo: R$ 0.
 
 ```
 rs-oficina/
@@ -20,7 +20,7 @@ rs-oficina/
 1. Em sheets.google.com crie uma planilha em branco chamada **RS Oficina**.
 2. **Extensões > Apps Script**. Apague o que houver e cole todo o `apps-script/Code.gs`. Salve.
 3. Escolha a função **setup** e clique **Executar** (autorize: Revisar permissões > sua conta > Avançado > Permitir).
-   Cria as abas e as pastas **RS Oficina - Fotos** e **RS Oficina - PDFs enviados** no seu Drive.
+   Cria as abas e a pasta privada **RS Oficina - Fotos** no seu Drive.
    **Se você já tinha rodado uma versão anterior, rode o `setup` de novo**: ele só acrescenta as colunas novas
    (versão e transmissão do veículo, diagnóstico da OS) e não apaga nada.
 4. **Configurações do projeto > Propriedades do script > Adicionar propriedade**: nome `SENHA`, valor = a senha de acesso.
@@ -53,13 +53,14 @@ Sem o arquivo, o app mostra um símbolo de texto no lugar — nada quebra.
 
 ## Como usar
 - **Clientes:** cadastro com veículo (marca, modelo, versão/motor, cor, ano, placa, KM, transmissão, observação).
-- **Ordens de Serviço:** seções iguais às do PDF (identificação, diagnóstico, serviços, próxima troca, peças, financeiro).
-  Serviço marcado como **cortesia** sai no PDF na seção de cortesias. Peça com **fornecedor** aparece no título do grupo.
-- **PDFs** (nota, orçamento, relatório): na tela "PDF pronto" há **Enviar no WhatsApp do cliente** (usa o telefone do cadastro),
-  **Compartilhar o arquivo**, **Abrir** e **Baixar**.
-- **WhatsApp:** o WhatsApp não aceita anexo por link, então o PDF é salvo na pasta "RS Oficina - PDFs enviados" do seu Drive e a
-  mensagem vai com o **link** do arquivo. Quem tem o link consegue abrir (o link é longo e não adivinhável). Para anexar o arquivo
-  de verdade, use "Compartilhar o arquivo" e escolha o contato.
+- **Ordens de Serviço:** seções iguais às do PDF (identificação, diagnóstico, serviços, próxima revisão (opcional), peças, financeiro).
+  Campos opcionais deixados em branco não aparecem no PDF. Peça com **fornecedor** aparece no título do grupo.
+- **PDFs** (nota, orçamento, relatório): depois de gerado, o PDF fica guardado de forma privada e o botão passa a
+  **Ver PDF** (só gera de novo se você mudar algo). Na tela "PDF pronto": **Enviar no WhatsApp**, **Ver PDF** e **Baixar**.
+- **WhatsApp:** no iPhone abre a lista de compartilhamento com o PDF e o texto prontos; escolha o WhatsApp e o contato do
+  cliente (o WhatsApp não permite escolher o contato automaticamente ao enviar arquivo). No computador, o PDF é baixado e a
+  conversa abre com o texto pronto para você anexar. Sem Google Drive e sem links.
+- **Relatórios:** abrem para visualização; use **Editar** para alterar.
 - **Agendamentos:** **Calendário** mensal (pontos coloridos por dia, anel na data de entrega, toque no dia para ver e agendar)
   e **Lista** com filtros e barra de prazo. O sino avisa o que vence em breve ou está atrasado.
 - **Orçamentos / Relatórios com fotos / Serviços (catálogo):** como antes.
@@ -67,3 +68,6 @@ Sem o arquivo, o app mostra um símbolo de texto no lugar — nada quebra.
 
 ## Ajustes rápidos
 Rodapé dos PDFs, prazo do alerta amarelo e qualidade das fotos: `js/config.js`.
+
+
+> **Atualizando de uma versão anterior:** cole o novo `Code.gs`, rode `setup` de novo e implante **nova versão**. A pasta "RS Oficina - PDFs enviados" não é mais usada e pode ser apagada.

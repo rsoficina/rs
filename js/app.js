@@ -14,8 +14,8 @@ const TABS = [["", "home", "Início"], ["clientes", "clientes", "Clientes"], ["a
 function rotaAtual() {
   const h = (location.hash || "#/").replace(/^#\/?/, "");
   const [caminho, qs] = h.split("?");
-  const [nome = "", id = ""] = caminho.split("/");
-  return { nome, id, q: new URLSearchParams(qs || "") };
+  const [nome = "", id = "", acao = ""] = caminho.split("/");
+  return { nome, id, acao, q: new URLSearchParams(qs || "") };
 }
 
 function desenharMenus(nome) {
@@ -33,12 +33,12 @@ function desenharMenus(nome) {
 
 function render() {
   if (!API.carregado) return;
-  const { nome, id, q } = rotaAtual();
+  const { nome, id, q, acao } = rotaAtual();
   const V = nome === "" ? Views.home : Views[nome];
   S.redraw = null; S.calc = null;
   desenharMenus(nome);
   if (!V) { go("#/"); return; }
-  try { V(id || null, q); } catch (e) { console.error(e); toast("Erro ao abrir a tela: " + e.message, "err"); }
+  try { V(id || null, q, acao); } catch (e) { console.error(e); toast("Erro ao abrir a tela: " + e.message, "err"); }
   if (nome !== "os" && nome !== "orcamentos" && nome !== "relatorios") window.scrollTo(0, 0);
 }
 

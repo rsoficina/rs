@@ -21,10 +21,10 @@ const SCHEMA = {
   Veiculos:   ['id', 'clienteId', 'marca', 'modelo', 'cor', 'ano', 'placa', 'km', 'obs', 'criado', 'versao', 'transmissao'],
   Servicos:   ['id', 'nome', 'descricao', 'tipo', 'valor', 'criado'],
   Ordens:     ['id', 'numero', 'clienteId', 'veiculoId', 'entrada', 'execIni', 'execFim', 'km', 'queixa',
-               'servicos', 'pecas', 'proxTroca', 'maoObra', 'descPct', 'descLabel', 'pecasValor', 'total', 'status', 'criado', 'diagnostico'],
-  Orcamentos: ['id', 'numero', 'clienteId', 'veiculoId', 'data', 'validade', 'itens', 'obs', 'descPct', 'total', 'status', 'criado'],
+               'servicos', 'pecas', 'proxTroca', 'maoObra', 'descPct', 'descLabel', 'pecasValor', 'total', 'status', 'criado', 'diagnostico', 'pdfId', 'pdfHash'],
+  Orcamentos: ['id', 'numero', 'clienteId', 'veiculoId', 'data', 'validade', 'itens', 'obs', 'descPct', 'total', 'status', 'criado', 'pdfId', 'pdfHash'],
   Agenda:     ['id', 'clienteId', 'veiculoId', 'osId', 'servico', 'entrada', 'prazo', 'status', 'obs', 'criado'],
-  Relatorios: ['id', 'osId', 'data', 'titulo', 'reparos', 'obs', 'criado']
+  Relatorios: ['id', 'osId', 'data', 'titulo', 'reparos', 'obs', 'criado', 'pdfId', 'pdfHash']
 };
 
 // colunas que guardam listas (gravadas como JSON dentro da célula)
@@ -35,7 +35,6 @@ const JSON_COLS = {
 };
 
 const NOME_PASTA_FOTOS = 'RS Oficina - Fotos';
-const NOME_PASTA_PDFS = 'RS Oficina - PDFs enviados';
 
 // ---------------------------------------------------------------
 //  Instalação (rode UMA vez)
@@ -57,7 +56,6 @@ function setup() {
   });
   if (!prop_('SALT')) setProp_('SALT', Utilities.getUuid());
   pastaFotos_();
-  pastaPdfs_();
   Logger.log('Pronto! Agora crie a propriedade SENHA (se ainda não criou) e implante como App da Web.');
 }
 
@@ -113,8 +111,6 @@ function rotear_(req) {
       return { ok: true, fileId: enviarFoto_(req.dataUrl, req.name) };
     case 'getPhoto':
       return { ok: true, dataUrl: lerFoto_(req.fileId) };
-    case 'uploadPdf':
-      return { ok: true, url: enviarPdf_(req.dataUrl, req.name) };
     case 'changePassword':
       return trocarSenha_(req.oldPin, req.newPin);
     default:
@@ -239,31 +235,7 @@ function pastaFotos_() {
   return p;
 }
 
-// PDFs enviados pelo WhatsApp: ficam numa pasta própria, com link "qualquer pessoa com o link pode ver"
-// (o link é longo e não adivinhável; só quem recebe a mensagem consegue abrir).
-function pastaPdfs_() {
-  const id = prop_('PASTA_PDFS');
-  if (id) {
-    try {
-      const p = DriveApp.getFolderById(id);
-      if (!p.isTrashed()) return p;
-    } catch (e) {}
-  }
-  const p = DriveApp.createFolder(NOME_PASTA_PDFS);
-  setProp_('PASTA_PDFS', p.getId());
-  return p;
-}
-
-function enviarPdf_(dataUrl, nome) {
-  const i = String(dataUrl || '').indexOf(',');
-  if (i < 0) throw new Error('PDF inválido.');
-  const bytes = Utilities.base64Decode(dataUrl.substring(i + 1));
-  const blob = Utilities.newBlob(bytes, 'application/pdf', nome || ('documento-' + Date.now() + '.pdf'));
-  const arq = pastaPdfs_().createFile(blob);
-  arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return arq.getUrl();
-}
-
+// Arquivos (fotos e PDFs gerados) ficam numa pasta PRIVADA do seu Drive, só acessível por este script.
 function enviarFoto_(dataUrl, nome) {
   const i = String(dataUrl || '').indexOf(',');
   if (i < 0) throw new Error('Imagem inválida.');
