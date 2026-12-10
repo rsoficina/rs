@@ -21,7 +21,7 @@ function rotaAtual() {
 function desenharMenus(nome) {
   const ativo = n => (n === nome ? "on" : "");
   $("#side").innerHTML = `
-    <div class="brand"><img src="assets/logo_rs.png" alt="RS"><b>MANUTENÇÃO<br>AUTOMOTIVA <i>RS</i></b></div>
+    <div class="brand"><img class="nome-img" src="assets/logo_nome.png" alt="Manutenção Automotiva RS"></div>
     <nav>${NAV.map(([r, ic, t]) => `<a class="${ativo(r)}" data-go="#/${r}">${svg(ic)}<span>${t}</span></a>`).join("")}</nav>
     <div class="foot">Qualidade • Confiança • Desempenho</div>`;
   const tabAtiva = ["", "clientes", "agenda", "os"].includes(nome) ? nome : "mais";

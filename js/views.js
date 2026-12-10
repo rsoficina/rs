@@ -76,8 +76,7 @@ Views.home = () => {
     <section class="hero">
       <img class="stripe" src="assets/icones/detalhe_faixa_amarela.png" alt="" onerror="this.style.display='none'">
       <div class="logo-circle"><img src="assets/logo_rs.png" alt="RS"></div>
-      <h1>Manutenção<br>Automotiva <span>RS</span></h1>
-      <div class="slogan">${IMG("faixa_slogan", "Seu veículo sempre em boas mãos")}</div>
+      <img class="nome-img" src="assets/logo_nome.png" alt="Manutenção Automotiva RS">
     </section>
     <div class="cards">
       ${card("clientes", "clientes", "Clientes")}
@@ -985,7 +984,7 @@ Views.config = () => {
       <p class="small muted" style="margin-bottom:0">Depois de trocar, este aparelho continua conectado; outros aparelhos precisarão entrar de novo com a senha nova.</p>
     </div>
     <div class="card">${tit("car", "Dados da oficina (usados nos PDFs)")}
-      <p class="small" style="margin:0"><b>${esc(O.nome)}</b><br>${esc(O.endereco)} — ${esc(O.cidade)}<br>${esc(O.telefone)}</p>
+      <img class="nome-img" src="assets/logo_nome.png" alt="${esc(O.nome)}" style="max-width:240px;margin:0 0 8px"><p class="small" style="margin:0">${esc(O.endereco)} — ${esc(O.cidade)}<br>${esc(O.telefone)}</p>
       <p class="small muted">Para mudar, edite o arquivo <code>js/config.js</code>.</p>
     </div>
     <div class="card">${tit("gear", "Resumo")}

@@ -216,3 +216,9 @@ table.t td,table.t th{padding:8px 6px;border-bottom:1px solid var(--line);text-a
 .grid2>*,.grid3>*,.f{min-width:0}
 .f input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 @media (max-width:430px){#top [data-act=atualizar]{display:none}#top h2{font-size:16px}}
+
+/* ---------- nome da oficina (imagem) ---------- */
+.nome-img{display:block;height:auto;max-width:100%}
+.hero .nome-img{width:min(92%,400px);margin:4px auto 2px;filter:drop-shadow(0 2px 8px #000a)}
+.login .nome-img{width:100%;max-width:340px;margin:8px auto 22px}
+#side .brand .nome-img{width:100%;max-width:200px;max-height:none;margin:0 auto}

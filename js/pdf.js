@@ -9,7 +9,7 @@ const PDF = {
     vermelho: [190, 40, 45], verde: [20, 130, 70]
   },
   ARQUIVOS: {
-    logo: "assets/logo_rs.png", header: "assets/pdf/header.jpg", footer: "assets/pdf/footer.jpg",
+    logo: "assets/logo_rs.png", nome: "assets/pdf/nome_pdf.png", header: "assets/pdf/header.jpg", footer: "assets/pdf/footer.jpg",
     car: "assets/pdf/ico_car.png", lupa: "assets/pdf/ico_lupa.png", gear: "assets/pdf/ico_gear.png",
     star: "assets/pdf/ico_star.png", info: "assets/pdf/ico_info.png", check: "assets/pdf/ico_check.png",
     chave: "assets/pdf/ico_chave.png", box: "assets/pdf/ico_box.png", dollar: "assets/pdf/ico_dollar.png"
@@ -531,13 +531,10 @@ class Folha {
     if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
     else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
     if (A.logo) d.addImage(A.logo.data, "PNG", 8, (this.hdrH - 29) / 2, 29, 29, "i_logo", "FAST");
-    this.cor(C.branco);
-    this.fonte(18, "bolditalic"); d.text("MANUTENÇÃO", 47, 16);
-    this.fonte(18, "bolditalic");
-    const wA = this.larg("AUTOMOTIVA ", 18, "bolditalic");
-    d.text("AUTOMOTIVA ", 47, 25.5);
-    this.cor(C.am); d.text("RS", 47 + wA, 25.5);
-    this.cor(C.branco); this.fonte(8.6, "italic"); d.text("Seu veículo sempre em boas mãos", 47, 32);
+    if (A.nome) {
+      const p = d.getImageProperties(A.nome.data), nw = 84, nh = nw * p.height / p.width;
+      d.addImage(A.nome.data, "PNG", 41, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+    }
     // barra de título
     const y0 = this.hdrH;
     d.setFillColor(...C.escuro); d.rect(0, y0, W, this.barH, "F");
