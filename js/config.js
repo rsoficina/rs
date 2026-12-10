@@ -4,7 +4,7 @@
 //  O app nunca pede essa URL na tela de login.
 // ============================================================
 window.CFG = {
-  API_URL: "",   // ex.: "https://script.google.com/macros/s/AKfycb.../exec"
+  API_URL: "https://script.google.com/macros/s/AKfycbwrM01c9IUv37mUhLaJcnw3QFMZeCSKIqoilLCftR6Zkql-D61clbX-44ZWXYO7msE/exec",   // ex.: "https://script.google.com/macros/s/AKfycb.../exec"
 
   OFICINA: {
     nome: "MANUTENÇÃO AUTOMOTIVA RS",
