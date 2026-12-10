@@ -18,10 +18,10 @@
 
 const SCHEMA = {
   Clientes:   ['id', 'nome', 'telefone', 'endereco', 'obs', 'criado'],
-  Veiculos:   ['id', 'clienteId', 'marca', 'modelo', 'cor', 'ano', 'placa', 'km', 'obs', 'criado'],
+  Veiculos:   ['id', 'clienteId', 'marca', 'modelo', 'cor', 'ano', 'placa', 'km', 'obs', 'criado', 'versao', 'transmissao'],
   Servicos:   ['id', 'nome', 'descricao', 'tipo', 'valor', 'criado'],
   Ordens:     ['id', 'numero', 'clienteId', 'veiculoId', 'entrada', 'execIni', 'execFim', 'km', 'queixa',
-               'servicos', 'pecas', 'proxTroca', 'maoObra', 'descPct', 'descLabel', 'pecasValor', 'total', 'status', 'criado'],
+               'servicos', 'pecas', 'proxTroca', 'maoObra', 'descPct', 'descLabel', 'pecasValor', 'total', 'status', 'criado', 'diagnostico'],
   Orcamentos: ['id', 'numero', 'clienteId', 'veiculoId', 'data', 'validade', 'itens', 'obs', 'descPct', 'total', 'status', 'criado'],
   Agenda:     ['id', 'clienteId', 'veiculoId', 'osId', 'servico', 'entrada', 'prazo', 'status', 'obs', 'criado'],
   Relatorios: ['id', 'osId', 'data', 'titulo', 'reparos', 'obs', 'criado']
@@ -35,6 +35,7 @@ const JSON_COLS = {
 };
 
 const NOME_PASTA_FOTOS = 'RS Oficina - Fotos';
+const NOME_PASTA_PDFS = 'RS Oficina - PDFs enviados';
 
 // ---------------------------------------------------------------
 //  Instalação (rode UMA vez)
@@ -56,7 +57,8 @@ function setup() {
   });
   if (!prop_('SALT')) setProp_('SALT', Utilities.getUuid());
   pastaFotos_();
-  Logger.log('Pronto! Agora crie a propriedade SENHA e implante como App da Web.');
+  pastaPdfs_();
+  Logger.log('Pronto! Agora crie a propriedade SENHA (se ainda não criou) e implante como App da Web.');
 }
 
 // ---------------------------------------------------------------
@@ -111,6 +113,10 @@ function rotear_(req) {
       return { ok: true, fileId: enviarFoto_(req.dataUrl, req.name) };
     case 'getPhoto':
       return { ok: true, dataUrl: lerFoto_(req.fileId) };
+    case 'uploadPdf':
+      return { ok: true, url: enviarPdf_(req.dataUrl, req.name) };
+    case 'changePassword':
+      return trocarSenha_(req.oldPin, req.newPin);
     default:
       return { ok: false, erro: 'Ação desconhecida: ' + req.action };
   }
@@ -124,6 +130,20 @@ function token_() {
   const dig = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bruto);
   return dig.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
 }
+// Troca a senha pelo app. O token muda junto: este aparelho recebe o novo token e continua
+// logado; qualquer outro aparelho precisa entrar de novo com a senha nova.
+function trocarSenha_(antiga, nova) {
+  if (String(antiga) !== String(prop_('SENHA'))) {
+    Utilities.sleep(1200);
+    return { ok: false, erro: 'A senha atual está incorreta.' };
+  }
+  nova = String(nova || '');
+  if (nova.length < 4) return { ok: false, erro: 'A nova senha precisa ter pelo menos 4 caracteres.' };
+  if (nova.length > 64) return { ok: false, erro: 'A nova senha é longa demais.' };
+  setProp_('SENHA', nova);
+  return { ok: true, token: token_() };
+}
+
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
 function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, v); }
 
@@ -217,6 +237,31 @@ function pastaFotos_() {
   const p = DriveApp.createFolder(NOME_PASTA_FOTOS);
   setProp_('PASTA_FOTOS', p.getId());
   return p;
+}
+
+// PDFs enviados pelo WhatsApp: ficam numa pasta própria, com link "qualquer pessoa com o link pode ver"
+// (o link é longo e não adivinhável; só quem recebe a mensagem consegue abrir).
+function pastaPdfs_() {
+  const id = prop_('PASTA_PDFS');
+  if (id) {
+    try {
+      const p = DriveApp.getFolderById(id);
+      if (!p.isTrashed()) return p;
+    } catch (e) {}
+  }
+  const p = DriveApp.createFolder(NOME_PASTA_PDFS);
+  setProp_('PASTA_PDFS', p.getId());
+  return p;
+}
+
+function enviarPdf_(dataUrl, nome) {
+  const i = String(dataUrl || '').indexOf(',');
+  if (i < 0) throw new Error('PDF inválido.');
+  const bytes = Utilities.base64Decode(dataUrl.substring(i + 1));
+  const blob = Utilities.newBlob(bytes, 'application/pdf', nome || ('documento-' + Date.now() + '.pdf'));
+  const arq = pastaPdfs_().createFile(blob);
+  arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return arq.getUrl();
 }
 
 function enviarFoto_(dataUrl, nome) {

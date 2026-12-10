@@ -183,3 +183,36 @@ button,input,select,textarea{font:inherit;color:inherit}
 table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t td,table.t th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 .svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- títulos de seção com ícone (iguais aos do PDF) ---------- */
+.card h3.sec{display:flex;align-items:center;gap:10px;margin:-14px -14px 14px;padding:10px 16px 10px 12px;background:linear-gradient(90deg,#0d0f14 0%,#171b24 100%);border-radius:var(--r) var(--r) 0 0;color:#fff;font-size:14px;letter-spacing:.4px;border-bottom:3px solid var(--y);font-style:italic}
+.card h3.sec img{width:26px;height:26px;object-fit:contain;flex:none}
+
+/* ---------- calendário ---------- */
+.card.cal{padding:12px}
+.cal-nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cal-nav b{font-size:17px;text-transform:uppercase;font-style:italic;letter-spacing:.3px}
+.cal-nav .tbtn{width:38px;height:38px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-sem div{text-align:center;font-size:11px;color:var(--mut);text-transform:uppercase;padding:4px 0}
+.cal-d{aspect-ratio:1/1.05;min-height:44px;border-radius:10px;border:1px solid #262c38;background:#0e1118;color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 2px 4px;cursor:pointer;font-size:14px}
+.cal-d.vazio{background:none;border:0;cursor:default}
+.cal-d span{font-weight:600;line-height:1}
+.cal-d.hoje span{background:var(--y);color:#111;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-weight:800}
+.cal-d.sel{border-color:var(--y);background:#ffd10018;box-shadow:0 0 0 1px var(--y) inset}
+.cal-d.vence.ok{box-shadow:0 0 0 2px var(--ok) inset}
+.cal-d.vence.warn{box-shadow:0 0 0 2px var(--warn) inset}
+.cal-d.vence.late{box-shadow:0 0 0 2px var(--bad) inset}
+.cal-d.vence.done{box-shadow:0 0 0 2px #6b7280 inset}
+.cal-d .dots{display:flex;gap:3px;align-items:center;justify-content:center;min-height:8px;flex-wrap:wrap}
+.cal-d .dots b{font-size:9px;color:var(--mut);font-weight:700}
+.cal i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.cal i.warn{background:var(--warn)} .cal i.late{background:var(--bad)} .cal i.done{background:#6b7280}
+.cal-leg{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--mut)}
+.cal-leg span{display:inline-flex;align-items:center;gap:5px}
+@media (min-width:900px){.cal-d{min-height:64px;font-size:15px}.cal i{width:9px;height:9px}}
+
+/* ---------- ajustes de largura (campos de data não vazam do cartão) ---------- */
+.grid2>*,.grid3>*,.f{min-width:0}
+.f input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+@media (max-width:430px){#top [data-act=atualizar]{display:none}#top h2{font-size:16px}}

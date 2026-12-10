@@ -115,24 +115,11 @@ window.addEventListener("hashchange", render);
 function mostrarLogin(msg) {
   $("#app").classList.add("hidden");
   $("#login").classList.remove("hidden");
-  const form = $("#login-form");
-  if (!window.CFG.API_URL && !$("#api-url")) {
-    const inp = document.createElement("input");
-    inp.id = "api-url"; inp.type = "url"; inp.placeholder = "URL do Apps Script (só na 1ª vez)"; inp.required = true;
-    inp.style.fontSize = "14px";
-    form.insertBefore(inp, form.firstChild);
-  }
+  if (!window.CFG.API_URL) msg = "Falta configurar a URL do servidor no arquivo js/config.js.";
   if (msg) $("#login-err").textContent = msg;
 }
 
-async function entrar(pin) {
-  const u = $("#api-url");
-  if (u && u.value.trim()) {
-    window.CFG.API_URL = u.value.trim();
-    try { localStorage.setItem("rs_api_url", window.CFG.API_URL); } catch (e) {}
-  }
-  await API.login(pin);
-}
+async function entrar(pin) { await API.login(pin); }
 
 async function iniciar() {
   if (!window.CFG.API_URL || !API.token) { mostrarLogin(); return; }

@@ -1,5 +1,5 @@
 // ============ telas do sistema ============
-const S = { form: null, redraw: null, calc: null, buscaCli: "", buscaOs: "", buscaOrc: "", filtroOs: "todas", filtroAg: "ativos" };
+const S = { form: null, redraw: null, calc: null, buscaCli: "", buscaOs: "", buscaOrc: "", filtroOs: "todas", filtroAg: "ativos", agView: "cal", calMes: null, calDia: null };
 const A = {};            // ações (data-act / data-chg / data-on)
 const Views = {};
 
@@ -22,6 +22,7 @@ const optsVeiculos = (clienteId, sel) => {
   return `<option value="">${clienteId ? "Selecione…" : "Escolha o cliente primeiro"}</option>` +
     vs.map(v => `<option value="${esc(v.id)}" ${v.id === sel ? "selected" : ""}>${esc(nomeVeiculoPlaca(v))}</option>`).join("");
 };
+const tit = (icone, texto) => `<h3 class="sec"><img src="assets/pdf/ico_${icone}.png" alt="" onerror="this.style.display='none'">${texto}</h3>`;
 const vazio = (txt) => `<div class="empty">${txt}</div>`;
 const seta = () => `<span class="go">${IMG("icone_avancar", "›")}</span>`;
 
@@ -149,7 +150,7 @@ function clienteDetalhe(id) {
     <div class="card"><h3>Veículos</h3>
       ${vs.length ? vs.map(v => `
         <div class="subcard"><div class="head"><span>${esc(nomeVeiculo(v) || "Veículo")}</span><span class="pill">${esc(v.placa || "sem placa")}</span></div>
-          <div class="small muted">${[v.cor, num(v.km) ? PDF.kmTxt(v.km) : ""].filter(Boolean).map(esc).join(" • ")}</div>
+          <div class="small muted">${[v.versao, v.transmissao, v.cor, num(v.km) ? PDF.kmTxt(v.km) : ""].filter(Boolean).map(esc).join(" • ")}</div>
           ${v.obs ? `<div class="small" style="margin-top:4px">${esc(v.obs)}</div>` : ""}
           <div class="row" style="margin-top:8px"><button class="btn sm" data-act="editarVeiculo" data-id="${v.id}">Editar</button><button class="btn sm danger" data-act="excluirVeiculo" data-id="${v.id}">Excluir</button></div>
         </div>`).join("") : `<p class="muted small">Nenhum veículo cadastrado.</p>`}
@@ -177,7 +178,8 @@ function modalCliente(c, depois) {
       (novo ? `<h3 style="margin-top:14px">Veículo (opcional)</h3>
         <div class="grid2">${campo("Marca", "v_marca")}${campo("Modelo", "v_modelo")}</div>
         <div class="grid3">${campo("Cor", "v_cor")}${campo("Ano", "v_ano", "", { inputmode: "numeric" })}${campo("Placa", "v_placa")}</div>
-        ${campo("KM atual", "v_km", "", { inputmode: "numeric" })}` : ""),
+        <div class="grid2">${campo("Versão / motor", "v_versao", "", { ph: "Ex.: 1.6" })}${campo("KM atual", "v_km", "", { inputmode: "numeric" })}</div>
+        ${campo("Transmissão", "v_transmissao", "", { ph: "Ex.: Câmbio automático de 4 marchas" })}` : ""),
     buttons: [
       { label: "Cancelar" },
       {
@@ -188,7 +190,7 @@ function modalCliente(c, depois) {
           try {
             const salvo = await API.salvar("Clientes", { ...c, nome: f.nome.trim(), telefone: f.telefone.trim(), endereco: f.endereco.trim(), obs: f.obs.trim() });
             if (novo && (f.v_modelo.trim() || f.v_placa.trim())) {
-              await API.salvar("Veiculos", { clienteId: salvo.id, marca: f.v_marca.trim(), modelo: f.v_modelo.trim(), cor: f.v_cor.trim(), ano: f.v_ano.trim(), placa: f.v_placa.trim().toUpperCase(), km: f.v_km.trim(), obs: "" });
+              await API.salvar("Veiculos", { clienteId: salvo.id, marca: f.v_marca.trim(), modelo: f.v_modelo.trim(), cor: f.v_cor.trim(), ano: f.v_ano.trim(), placa: f.v_placa.trim().toUpperCase(), km: f.v_km.trim(), versao: f.v_versao.trim(), transmissao: f.v_transmissao.trim(), obs: "" });
             }
             toast("Cliente salvo", "ok");
             if (depois) depois(salvo); else render();
@@ -206,7 +208,8 @@ function modalVeiculo(clienteId, v, depois) {
     body:
       `<div class="grid2">${campo("Marca", "marca", v.marca)}${campo("Modelo", "modelo", v.modelo)}</div>
        <div class="grid3">${campo("Cor", "cor", v.cor)}${campo("Ano", "ano", v.ano, { inputmode: "numeric" })}${campo("Placa", "placa", v.placa)}</div>
-       ${campo("KM atual", "km", v.km, { inputmode: "numeric" })}
+       <div class="grid2">${campo("Versão / motor", "versao", v.versao, { ph: "Ex.: 1.6" })}${campo("KM atual", "km", v.km, { inputmode: "numeric" })}</div>
+       ${campo("Transmissão", "transmissao", v.transmissao, { ph: "Ex.: Câmbio automático de 4 marchas (modelo A4CF1)" })}
        ${campo("Observação (ex.: câmbio automático 4 marchas)", "obs", v.obs, { type: "textarea", rows: 2 })}`,
     buttons: [
       { label: "Cancelar" },
@@ -216,7 +219,7 @@ function modalVeiculo(clienteId, v, depois) {
           if (!f.modelo.trim() && !f.placa.trim()) { toast("Informe ao menos o modelo ou a placa", "err"); return false; }
           busy(true, "Salvando…");
           try {
-            const salvo = await API.salvar("Veiculos", { ...v, clienteId, marca: f.marca.trim(), modelo: f.modelo.trim(), cor: f.cor.trim(), ano: f.ano.trim(), placa: f.placa.trim().toUpperCase(), km: f.km.trim(), obs: f.obs.trim() });
+            const salvo = await API.salvar("Veiculos", { ...v, clienteId, marca: f.marca.trim(), modelo: f.modelo.trim(), cor: f.cor.trim(), ano: f.ano.trim(), placa: f.placa.trim().toUpperCase(), km: f.km.trim(), versao: f.versao.trim(), transmissao: f.transmissao.trim(), obs: f.obs.trim() });
             toast("Veículo salvo", "ok");
             if (depois) depois(salvo); else render();
           } catch (e) { toast(e.message, "err"); return false; } finally { busy(false); }
@@ -315,63 +318,79 @@ function desenharOs() {
   const f = S.form;
   setTop(f.numero, "#/os");
   const catalogo = API.db.Servicos.slice().sort(porNome);
+  const v = API.veiculo(f.veiculoId);
   $("#view").innerHTML = `
-    <div class="card"><h3>Ordem de serviço</h3>
+    <div class="card">${tit("car", "Identificação do veículo")}
       <div class="grid2">
-        ${campo("Número", "", f.numero, { k: "numero" })}
+        ${campo("Nº da ordem", "", f.numero, { k: "numero" })}
         ${seletor("Situação", "", f.status, STATUS_OS, { k: "status" })}
       </div>
       <label class="f"><span>Cliente</span><select data-k="clienteId" data-on="osCliente">${optsClientes(f.clienteId)}</select></label>
       <button type="button" class="btn sm" data-act="osNovoCliente" style="margin:-4px 0 12px">+ Novo cliente</button>
       <label class="f"><span>Veículo</span><select data-k="veiculoId" data-on="osVeiculo">${optsVeiculos(f.clienteId, f.veiculoId)}</select></label>
-      ${f.clienteId ? `<button type="button" class="btn sm" data-act="osNovoVeiculo" style="margin:-4px 0 12px">+ Novo veículo</button>` : ""}
+      ${v ? `<div class="small muted" style="margin:-4px 0 10px">${[PDF.veiculoLinha(v), v.transmissao, v.cor].filter(Boolean).map(esc).join(" • ")}</div>` : ""}
+      <div class="row" style="margin:-2px 0 12px">
+        ${f.clienteId ? `<button type="button" class="btn sm" data-act="osNovoVeiculo">+ Novo veículo</button>` : ""}
+        ${v ? `<button type="button" class="btn sm" data-act="osEditarVeiculo">Editar veículo</button>` : ""}
+      </div>
       <div class="grid2">
-        ${campo("Data de entrada", "", f.entrada, { type: "date", k: "entrada" })}
+        ${campo("Data de entrada do veículo", "", f.entrada, { type: "date", k: "entrada" })}
         ${campo("Quilometragem", "", f.km, { k: "km", inputmode: "numeric" })}
       </div>
       <div class="grid2">
-        ${campo("Início dos serviços", "", f.execIni, { type: "date", k: "execIni" })}
-        ${campo("Fim dos serviços", "", f.execFim, { type: "date", k: "execFim" })}
+        ${campo("Início da execução", "", f.execIni, { type: "date", k: "execIni" })}
+        ${campo("Fim da execução", "", f.execFim, { type: "date", k: "execFim" })}
       </div>
-      ${campo("Queixa principal / relato do cliente", "", f.queixa, { type: "textarea", k: "queixa", rows: 3 })}
     </div>
 
-    <div class="card"><h3>Serviços executados</h3>
+    <div class="card">${tit("lupa", "Diagnóstico e queixa principal")}
+      ${campo("Relato do cliente", "", f.queixa, { type: "textarea", k: "queixa", rows: 3, ph: "O que o cliente relatou" })}
+      ${campo("Diagnóstico técnico (opcional)", "", f.diagnostico, { type: "textarea", k: "diagnostico", rows: 3, ph: "O que a oficina constatou" })}
+    </div>
+
+    <div class="card">${tit("gear", "Serviços executados")}
+      <p class="small muted" style="margin-top:0">Serviços marcados como <b>cortesia</b> saem no PDF na seção "Serviços realizados como cortesia".</p>
       ${f.servicos.map((s, i) => `
         <div class="subcard"><div class="head"><span>Serviço ${i + 1}</span><button type="button" class="btn sm danger" data-act="delItem" data-lista="servicos" data-i="${i}">Remover</button></div>
-          ${campo("Título", "", s.titulo, { k: `servicos.${i}.titulo`, ph: "Ex.: Substituição do retentor traseiro" })}
+          ${campo("Título", "", s.titulo, { k: `servicos.${i}.titulo`, ph: "Ex.: Substituição do retentor traseiro do virabrequim" })}
           <div class="grid2">
             ${seletor("Tipo de intervenção", "", s.tipo, TIPOS_INT, { k: `servicos.${i}.tipo` })}
             <label class="chk" style="margin-top:22px"><input type="checkbox" data-k="servicos.${i}.cortesia" ${s.cortesia ? "checked" : ""}> Cortesia (sem cobrança)</label>
           </div>
-          ${campo("Descrição do que foi feito", "", s.descricao, { type: "textarea", k: `servicos.${i}.descricao`, rows: 4 })}
+          ${campo("Descrição do que foi feito (uma linha por item)", "", s.descricao, { type: "textarea", k: `servicos.${i}.descricao`, rows: 4 })}
         </div>`).join("")}
       <div class="row">
         <button type="button" class="btn grow" data-act="addItem" data-lista="servicos">+ Serviço</button>
         ${catalogo.length ? `<select class="inp grow" data-chg="addCatalogo"><option value="">+ Do catálogo…</option>${catalogo.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join("")}</select>` : ""}
       </div>
-      ${campo("Observação / próxima troca recomendada", "", f.proxTroca, { k: "proxTroca", ph: "Ex.: Próxima troca do fluido: 159.643 km" })}
     </div>
 
-    <div class="card"><h3>Peças e insumos</h3>
+    <div class="card">${tit("info", "Próxima troca recomendada")}
+      ${campo("Recomendação", "", f.proxTroca, { type: "textarea", k: "proxTroca", rows: 2, ph: "Ex.: Próxima troca do fluido: 159.643 km (intervalo de 40.000 a 60.000 km ou 3 anos)" })}
+    </div>
+
+    <div class="card">${tit("box", "Peças e insumos utilizados")}
       ${f.pecas.map((p, i) => `
         <div class="subcard"><div class="head"><span>Item ${i + 1}</span><button type="button" class="btn sm danger" data-act="delItem" data-lista="pecas" data-i="${i}">Remover</button></div>
           ${campo("Descrição", "", p.descricao, { k: `pecas.${i}.descricao`, ph: "Ex.: 01 Filtro de óleo — marca WEGA, código WFC-988" })}
-          ${seletor("Origem", "", p.origem, ORIGENS, { k: `pecas.${i}.origem` })}
+          <div class="grid2">
+            ${seletor("Origem", "", p.origem, ORIGENS, { k: `pecas.${i}.origem` })}
+            ${campo("Fornecedor / loja (opcional)", "", p.fornecedor, { k: `pecas.${i}.fornecedor`, ph: "Ex.: PR Pit Stop" })}
+          </div>
         </div>`).join("")}
       <button type="button" class="btn block" data-act="addItem" data-lista="pecas">+ Peça / insumo</button>
     </div>
 
-    <div class="card"><h3>Resumo financeiro</h3>
+    <div class="card">${tit("dollar", "Resumo financeiro e fechamento")}
       <div class="grid2">
         ${campo("Mão de obra (tabela) R$", "", f.maoObra, { k: "maoObra", inputmode: "decimal", extra: 'data-calc="1"' })}
         ${campo("Desconto %", "", f.descPct, { k: "descPct", inputmode: "decimal", extra: 'data-calc="1"' })}
       </div>
       <div class="grid2">
-        ${campo("Nome do desconto", "", f.descLabel, { k: "descLabel" })}
+        ${campo("Nome do desconto", "", f.descLabel, { k: "descLabel", ph: "Ex.: Desconto Especial Familiar" })}
         ${campo("Peças cobradas R$", "", f.pecasValor, { k: "pecasValor", inputmode: "decimal", extra: 'data-calc="1"' })}
       </div>
-      <div class="total"><span>Valor final</span><b id="tot">${brl(f.total)}</b></div>
+      <div class="total"><span>Valor final a pagar</span><b id="tot">${brl(f.total)}</b></div>
     </div>
 
     <div class="stickybar">
@@ -383,13 +402,14 @@ function desenharOs() {
     </div>`;
 }
 
+A.osEditarVeiculo = () => { const v = API.veiculo(S.form.veiculoId); if (v) modalVeiculo(v.clienteId, v, () => S.redraw()); };
 A.osCliente = () => { S.form.veiculoId = ""; const vs = API.veiculosDe(S.form.clienteId); if (vs.length === 1) { S.form.veiculoId = vs[0].id; S.form.km = vs[0].km || S.form.km; } S.redraw(); };
 A.osVeiculo = () => { const v = API.veiculo(S.form.veiculoId); if (v && v.km && !num(S.form.km)) S.form.km = v.km; S.redraw(); };
 A.osNovoCliente = () => modalCliente(null, c => { S.form.clienteId = c.id; A.osCliente(); });
 A.osNovoVeiculo = () => modalVeiculo(S.form.clienteId, null, v => { S.form.veiculoId = v.id; S.form.km = v.km || S.form.km; S.redraw(); });
 A.addItem = el => {
   const l = el.dataset.lista;
-  S.form[l].push(l === "servicos" ? { titulo: "", tipo: "Corretiva", cortesia: false, descricao: "" } : { descricao: "", origem: ORIGENS[0] });
+  S.form[l].push(l === "servicos" ? { titulo: "", tipo: "Corretiva", cortesia: false, descricao: "" } : { descricao: "", origem: ORIGENS[0], fornecedor: "" });
   S.redraw();
 };
 A.delItem = el => { S.form[el.dataset.lista].splice(+el.dataset.i, 1); S.redraw(); };
@@ -501,7 +521,7 @@ function desenharOrc() {
   setTop(f.numero, "#/orcamentos");
   const catalogo = API.db.Servicos.slice().sort(porNome);
   $("#view").innerHTML = `
-    <div class="card"><h3>Orçamento</h3>
+    <div class="card">${tit("car", "Dados do orçamento")}
       <div class="grid2">${campo("Número", "", f.numero, { k: "numero" })}${seletor("Situação", "", f.status, ["Pendente", "Aprovado", "Recusado"], { k: "status" })}</div>
       <label class="f"><span>Cliente</span><select data-k="clienteId" data-on="orcCliente">${optsClientes(f.clienteId)}</select></label>
       <button type="button" class="btn sm" data-act="orcNovoCliente" style="margin:-4px 0 12px">+ Novo cliente</button>
@@ -510,7 +530,7 @@ function desenharOrc() {
       <div class="grid2">${campo("Data", "", f.data, { type: "date", k: "data" })}${campo("Válido até", "", f.validade, { type: "date", k: "validade" })}</div>
     </div>
 
-    <div class="card"><h3>Itens</h3>
+    <div class="card">${tit("gear", "Itens do orçamento")}
       ${f.itens.map((it, i) => `
         <div class="subcard"><div class="head"><span>Item ${i + 1}</span><button type="button" class="btn sm danger" data-act="delOrcItem" data-i="${i}">Remover</button></div>
           ${campo("Descrição", "", it.descricao, { k: `itens.${i}.descricao`, ph: "Ex.: Troca do retentor traseiro do virabrequim" })}
@@ -603,12 +623,36 @@ A.excluirOrc = async () => {
 // ------------------------------------------------------------------
 //  AGENDAMENTOS (prazo + indicador)
 // ------------------------------------------------------------------
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const DIAS_SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const agNoDia = (a, dia) => { const ini = a.entrada || a.prazo || ""; const fim = a.prazo || a.entrada || ""; return !!ini && ini <= dia && dia <= fim; };
+
+function cartaoAg(a, dia) {
+  const p = prazoInfo(a), c = API.cliente(a.clienteId), v = API.veiculo(a.veiculoId);
+  const icone = p.cls === "late" ? IMG("icone_alerta", "⚠") : p.cls === "done" ? IMG("icone_status_ok", "✓") : "";
+  const marca = dia ? (a.prazo === dia ? `<span class="pill late">Entrega neste dia</span> ` : a.entrada === dia ? `<span class="pill">Entrada neste dia</span> ` : "") : "";
+  return `<div class="ag ${p.cls}">
+    <div class="row between"><div class="grow"><div style="font-weight:700">${esc(nomeVeiculoPlaca(v) || "Veículo")}</div><div class="small muted">${esc(c ? c.nome : "")}</div></div>
+      <span class="pill ${p.cls === "done" ? "ok" : p.cls}">${icone} ${esc(p.label)}</span></div>
+    ${marca}${a.servico ? `<div class="small" style="margin-top:6px">${esc(a.servico)}</div>` : ""}
+    <div class="bar"><i style="width:${p.pct}%"></i></div>
+    <div class="row between small muted"><span>${IMG("icone_calendario_resumido", "📅")} Entrada ${fmtData(a.entrada)}</span><span>Prazo ${fmtData(a.prazo)}</span></div>
+    <div class="row" style="margin-top:10px">
+      <select data-chg="agStatus" data-id="${a.id}">${STATUS_AG.map(s => `<option ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}</select>
+      <button class="btn sm" data-act="editarAg" data-id="${a.id}">Editar</button>
+      ${a.osId ? `<button class="btn sm" data-go="#/os/${a.osId}">Ver OS</button>` : ""}
+    </div></div>`;
+}
+
 Views.agenda = (id, q) => {
-  if (q && q.get("f")) { S.filtroAg = q.get("f"); history.replaceState(null, "", "#/agenda"); }
+  if (q && q.get("f")) { S.filtroAg = q.get("f"); S.agView = "lista"; history.replaceState(null, "", "#/agenda"); }
   setTop("Agendamentos");
+  const abas = chips([["cal", "Calendário"], ["lista", "Lista"]], S.agView, "setAgView");
+  if (S.agView === "cal") { desenharCalendario(abas); return; }
+
   const r = resumoAgenda();
   const filtros = [["ativos", `Em andamento (${r.ativos})`], ["alerta", `Vencem em breve (${r.alerta})`], ["atrasados", `Atrasados (${r.atrasados})`], ["final", "Finalizados"], ["todos", "Todos"]];
-  $("#view").innerHTML = `${chips(filtros, S.filtroAg, "setFiltroAg")}<div id="lista"></div><button class="fab" data-act="novoAgendamento" aria-label="Novo agendamento">+</button>`;
+  $("#view").innerHTML = `${abas}${chips(filtros, S.filtroAg, "setFiltroAg")}<div id="lista"></div><button class="fab" data-act="novoAgendamento" aria-label="Novo agendamento">+</button>`;
 
   let itens = API.db.Agenda.slice();
   if (S.filtroAg === "ativos") itens = itens.filter(agendaAtiva);
@@ -617,22 +661,56 @@ Views.agenda = (id, q) => {
   else if (S.filtroAg === "final") itens = itens.filter(a => !agendaAtiva(a));
   itens.sort((a, b) => S.filtroAg === "final" ? String(b.prazo).localeCompare(String(a.prazo)) : String(a.prazo).localeCompare(String(b.prazo)));
 
-  $("#lista").innerHTML = itens.length ? itens.map(a => {
-    const p = prazoInfo(a), c = API.cliente(a.clienteId), v = API.veiculo(a.veiculoId);
-    const icone = p.cls === "late" ? IMG("icone_alerta", "⚠") : p.cls === "done" ? IMG("icone_status_ok", "✓") : "";
-    return `<div class="ag ${p.cls}">
-      <div class="row between"><div class="grow"><div style="font-weight:700">${esc(nomeVeiculoPlaca(v) || "Veículo")}</div><div class="small muted">${esc(c ? c.nome : "")}</div></div>
-        <span class="pill ${p.cls === "done" ? "ok" : p.cls}">${icone} ${esc(p.label)}</span></div>
-      ${a.servico ? `<div class="small" style="margin-top:6px">${esc(a.servico)}</div>` : ""}
-      <div class="bar"><i style="width:${p.pct}%"></i></div>
-      <div class="row between small muted"><span>${IMG("icone_calendario_resumido", "📅")} Entrada ${fmtData(a.entrada)}</span><span>Prazo ${fmtData(a.prazo)}</span></div>
-      <div class="row" style="margin-top:10px">
-        <select data-chg="agStatus" data-id="${a.id}">${STATUS_AG.map(s => `<option ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}</select>
-        <button class="btn sm" data-act="editarAg" data-id="${a.id}">Editar</button>
-        ${a.osId ? `<button class="btn sm" data-go="#/os/${a.osId}">Ver OS</button>` : ""}
-      </div></div>`;
-  }).join("") : vazio("Nada por aqui.<br>Toque em + para agendar um cliente.");
+  $("#lista").innerHTML = itens.length ? itens.map(a => cartaoAg(a)).join("") : vazio("Nada por aqui.<br>Toque em + para agendar um cliente.");
 };
+
+function desenharCalendario(abas) {
+  const hj = hoje();
+  if (!S.calMes) S.calMes = hj.slice(0, 7);
+  if (!S.calDia) S.calDia = hj;
+  const [Y, M] = S.calMes.split("-").map(Number);
+  const inicio = new Date(Y, M - 1, 1).getDay(), nDias = new Date(Y, M, 0).getDate();
+  const todos = API.db.Agenda;
+  const pior = { late: 3, warn: 2, ok: 1, done: 0 };
+  let cel = "";
+  for (let i = 0; i < inicio; i++) cel += `<div class="cal-d vazio"></div>`;
+  for (let d = 1; d <= nDias; d++) {
+    const dia = `${Y}-${String(M).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const doDia = todos.filter(a => agNoDia(a, dia));
+    const pontos = doDia.slice(0, 4).map(a => `<i class="${prazoInfo(a).cls}"></i>`).join("") + (doDia.length > 4 ? `<b>+${doDia.length - 4}</b>` : "");
+    const vencem = doDia.filter(a => a.prazo === dia).map(a => prazoInfo(a).cls).sort((x, y) => pior[y] - pior[x]);
+    cel += `<button type="button" class="cal-d ${dia === hj ? "hoje" : ""} ${dia === S.calDia ? "sel" : ""} ${vencem.length ? "vence " + vencem[0] : ""}" data-act="calDia" data-dia="${dia}">
+      <span>${d}</span><div class="dots">${pontos}</div></button>`;
+  }
+  const doDia = todos.filter(a => agNoDia(a, S.calDia)).sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));
+  let rotulo = new Date(S.calDia + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  rotulo = rotulo.charAt(0).toUpperCase() + rotulo.slice(1);
+  $("#view").innerHTML = `${abas}
+    <div class="card cal">
+      <div class="cal-nav">
+        <button type="button" class="tbtn" data-act="calNav" data-d="-1" aria-label="Mês anterior">${IMG("icone_voltar", "‹")}</button>
+        <div class="grow"><b>${MESES[M - 1]} ${Y}</b></div>
+        <button type="button" class="btn sm" data-act="calHoje">Hoje</button>
+        <button type="button" class="tbtn" data-act="calNav" data-d="1" aria-label="Próximo mês">${IMG("icone_avancar", "›")}</button>
+      </div>
+      <div class="cal-grid cal-sem">${DIAS_SEM.map(d => `<div>${d}</div>`).join("")}</div>
+      <div class="cal-grid">${cel}</div>
+      <div class="cal-leg"><span><i class="ok"></i>No prazo</span><span><i class="warn"></i>Vence em breve</span><span><i class="late"></i>Atrasado</span><span><i class="done"></i>Finalizado</span></div>
+    </div>
+    <div class="row between" style="margin:4px 0 10px"><h3 style="font-size:16px">${esc(rotulo)}</h3>
+      <button type="button" class="btn sm primary" data-act="agendarDia">+ Agendar neste dia</button></div>
+    ${doDia.length ? doDia.map(a => cartaoAg(a, S.calDia)).join("") : vazio("Nenhum veículo nesta data.")}`;
+}
+A.setAgView = el => { S.agView = el.dataset.v; render(); };
+A.calNav = el => {
+  const [Y, M] = S.calMes.split("-").map(Number);
+  const d = new Date(Y, M - 1 + (+el.dataset.d), 1);
+  S.calMes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  render();
+};
+A.calHoje = () => { S.calMes = hoje().slice(0, 7); S.calDia = hoje(); render(); };
+A.calDia = el => { S.calDia = el.dataset.dia; render(); };
+A.agendarDia = () => modalAgenda({ entrada: S.calDia, prazo: addDias(S.calDia, 3) });
 A.setFiltroAg = el => { S.filtroAg = el.dataset.v; render(); };
 A.novoAgendamento = () => modalAgenda({});
 A.editarAg = el => modalAgenda(API.porId("Agenda", el.dataset.id));
@@ -797,7 +875,7 @@ function desenharRel() {
       ${ft.dataUrl ? `<img src="${ft.dataUrl}" alt="">` : `<img data-fid="${ft.fileId}" alt=""><span>Carregando…</span>`}
       <button type="button" data-act="delFoto" data-i="${i}" data-fase="${fase}" data-j="${j}" aria-label="Remover foto">×</button></div>`;
   $("#view").innerHTML = `
-    <div class="card"><h3>Relatório de reparos</h3>
+    <div class="card">${tit("car", "Relatório de reparos")}
       <label class="f"><span>Ordem de serviço</span><select data-k="osId" data-on="relOs2">${opcoesOs}</select></label>
       <div class="grid2">${campo("Data", "", f.data, { type: "date", k: "data" })}${campo("Título do documento", "", f.titulo, { k: "titulo" })}</div>
     </div>
@@ -897,30 +975,44 @@ Views.config = () => {
   setTop("Configurações", null);
   const O = window.CFG.OFICINA;
   $("#view").innerHTML = `
-    <div class="card"><h3>Conexão</h3>
-      ${campo("URL do Apps Script", "url", window.CFG.API_URL, { ph: "https://script.google.com/macros/s/…/exec" })}
-      <div class="row"><button class="btn primary" data-act="salvarUrl">Salvar URL</button><button class="btn" data-act="atualizar">Atualizar dados</button></div>
+    <div class="card">${tit("lupa", "Alterar senha")}
+      <form id="form-senha" autocomplete="off">
+        ${campo("Senha atual", "senhaAtual", "", { type: "password" })}
+        ${campo("Nova senha (mínimo 4 caracteres)", "novaSenha", "", { type: "password" })}
+        ${campo("Repita a nova senha", "confirmaSenha", "", { type: "password" })}
+        <button type="submit" class="btn primary">Salvar nova senha</button>
+      </form>
+      <p class="small muted" style="margin-bottom:0">Depois de trocar, este aparelho continua conectado; outros aparelhos precisarão entrar de novo com a senha nova.</p>
     </div>
-    <div class="card"><h3>Dados da oficina (usados nos PDFs)</h3>
+    <div class="card">${tit("car", "Dados da oficina (usados nos PDFs)")}
       <p class="small" style="margin:0"><b>${esc(O.nome)}</b><br>${esc(O.endereco)} — ${esc(O.cidade)}<br>${esc(O.telefone)}</p>
       <p class="small muted">Para mudar, edite o arquivo <code>js/config.js</code>.</p>
     </div>
-    <div class="card"><h3>Resumo</h3>
+    <div class="card">${tit("gear", "Resumo")}
       <table class="t"><tr><td>Clientes</td><td>${API.db.Clientes.length}</td></tr><tr><td>Veículos</td><td>${API.db.Veiculos.length}</td></tr>
       <tr><td>Ordens de serviço</td><td>${API.db.Ordens.length}</td></tr><tr><td>Orçamentos</td><td>${API.db.Orcamentos.length}</td></tr>
       <tr><td>Relatórios</td><td>${API.db.Relatorios.length}</td></tr></table>
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="atualizar">Atualizar dados</button></div>
     </div>
     <div class="info">${IMG("icone_informacao", "ℹ️")}<div><b>No iPhone:</b> abra este endereço no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”. O app abre em tela cheia, com o ícone da RS.</div></div>
-    <div class="card"><h3>Segurança e backup</h3>
+    <div class="card">${tit("box", "Backup e sessão")}
       <div class="row"><button class="btn" data-act="backup">Exportar backup (JSON)</button><button class="btn danger" data-act="sair">Sair</button></div>
       <p class="small muted" style="margin-bottom:0">Versão ${esc(window.CFG.VERSAO)}. Os dados ficam na sua planilha do Google; este backup é uma cópia extra.</p>
     </div>`;
-};
-A.salvarUrl = () => {
-  const v = $("[name=url]").value.trim();
-  window.CFG.API_URL = v;
-  try { localStorage.setItem("rs_api_url", v); } catch (e) {}
-  toast("URL salva", "ok");
+  $("#form-senha").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = coletar(e.target);
+    if (f.novaSenha.length < 4) { toast("A nova senha precisa ter pelo menos 4 caracteres", "err"); return; }
+    if (f.novaSenha !== f.confirmaSenha) { toast("As duas senhas novas não são iguais", "err"); return; }
+    if (f.novaSenha === f.senhaAtual) { toast("A nova senha é igual à atual", "err"); return; }
+    busy(true, "Alterando senha…");
+    try {
+      const j = await API.call("changePassword", { oldPin: f.senhaAtual, newPin: f.novaSenha });
+      API.token = j.token;
+      e.target.reset();
+      toast("Senha alterada com sucesso", "ok");
+    } catch (err) { toast(err.message, "err"); } finally { busy(false); }
+  });
 };
 A.backup = () => {
   const blob = new Blob([JSON.stringify(API.db, null, 2)], { type: "application/json" });
