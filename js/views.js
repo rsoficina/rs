@@ -1034,7 +1034,8 @@ Views.config = () => {
         ${campo("Endereço", "endereco", O.endereco)}
         ${campo("Bairro - Cidade/UF", "cidade", O.cidade)}
         ${campo("Telefone", "telefone", O.telefone, { type: "tel", inputmode: "tel" })}
-        <div class="grid3">${campo("Frase 1 (rodapé)", "f1", O.frases[0])}${campo("Frase 2", "f2", O.frases[1])}${campo("Frase 3", "f3", O.frases[2])}</div>
+        <p class="small muted" style="margin:10px 0 6px">Frases do rodapé do PDF (use 1, 2 ou 3; deixe em branco as que não quiser):</p>
+        ${campo("Frase 1", "f1", O.frases[0] || "")}${campo("Frase 2", "f2", O.frases[1] || "")}${campo("Frase 3", "f3", O.frases[2] || "")}
         <div class="row"><button type="submit" class="btn primary">Salvar dados</button><button type="button" class="btn" data-act="restaurarOficina">Restaurar padrão</button></div>
       </form>
     </div>
@@ -1052,8 +1053,8 @@ Views.config = () => {
   $("#form-oficina").addEventListener("submit", e => {
     e.preventDefault();
     const f = coletar(e.target);
-    const dados = { endereco: f.endereco.trim(), cidade: f.cidade.trim(), telefone: f.telefone.trim(), frases: [f.f1, f.f2, f.f3].map(x => x.trim()) };
-    if (dados.frases.some(x => !x)) { toast("Preencha as três frases do rodapé", "err"); return; }
+    const dados = { endereco: f.endereco.trim(), cidade: f.cidade.trim(), telefone: f.telefone.trim(), frases: [f.f1, f.f2, f.f3].map(x => x.trim()).filter(Boolean) };
+    if (!dados.frases.length) { toast("Escreva pelo menos uma frase para o rodapé", "err"); return; }
     try { localStorage.setItem("rs_oficina", JSON.stringify(dados)); } catch (err) {}
     Object.assign(window.CFG.OFICINA, dados);
     toast("Dados salvos. Os próximos PDFs já saem com eles.", "ok");

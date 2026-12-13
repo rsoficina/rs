@@ -610,11 +610,22 @@ class Folha {
     if (A.footer) d.addImage(A.footer.data, "JPEG", 0, fy, W, this.ftrH, "i_footer", "FAST");
     else { d.setFillColor(...C.escuro); d.rect(0, fy, W, this.ftrH, "F"); }
     const O = window.CFG.OFICINA;
-    this.fonte(10, "bold"); this.cor(C.branco);
-    const pal = O.frases || ["Qualidade", "Confiança", "Desempenho"];
-    const xs = [78, 113, 150];
-    pal.forEach((p, i) => d.text(p, xs[i], fy + 7.4));
-    d.setFillColor(...C.am); d.rect(xs[1] - 5.5, fy + 3.2, 0.6, 5.2, "F"); d.rect(xs[2] - 5.5, fy + 3.2, 0.6, 5.2, "F");
+    // frases do rodapé (1 a 3): dividem o espaço igualmente; se forem longas, diminuem a letra e, se preciso, quebram em 2 linhas
+    const pal = (O.frases || []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
+    const x0 = 78, x1 = W - 17, n = pal.length || 1, slot = (x1 - x0) / n;
+    this.cor(C.branco);
+    pal.forEach((p, i) => {
+      const x = x0 + i * slot, w = slot - (n > 1 ? 7 : 0);
+      let tam = 10;
+      while (tam > 7.5 && this.larg(p, tam, "bold") > w) tam -= 0.5;
+      if (this.larg(p, tam, "bold") <= w) { this.fonte(tam, "bold"); d.text(p, x, fy + 7.4); }
+      else {
+        const ls = this.quebra(p, 7.5, "bold", w).slice(0, 2);
+        this.fonte(7.5, "bold");
+        ls.forEach((l, k) => d.text(l, x, fy + (ls.length > 1 ? 4.9 + k * 3.1 : 7.4)));
+      }
+      if (i > 0) { d.setFillColor(...C.am); d.rect(x - 3.5, fy + 2.6, 0.6, 6.6, "F"); }
+    });
     this.fonte(7, "normal"); this.cor([200, 200, 205]);
     d.text(`${O.endereco} • ${O.cidade} • ${O.telefone}`, 78, fy + 12.3);
   }

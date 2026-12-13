@@ -64,7 +64,7 @@ Sem o arquivo, o app mostra um símbolo de texto no lugar — nada quebra.
 - **Agendamentos:** **Calendário** mensal (pontos coloridos por dia, anel na data de entrega, toque no dia para ver e agendar)
   e **Lista** com filtros e barra de prazo. O sino avisa o que vence em breve ou está atrasado.
 - **Orçamentos / Relatórios com fotos / Serviços (catálogo):** como antes.
-- **Configurações:** **alterar senha**, **editar dados da oficina** (endereço, telefone e as 3 palavras do rodapé; ficam salvos neste aparelho e valem para os PDFs), sair.
+- **Configurações:** **alterar senha**, **editar dados da oficina** (endereço, telefone e as 3 palavras do rodapé; ficam salvos neste aparelho e valem para os PDFs; o rodapé aceita 1 a 3 frases, mesmo longas), sair.
 
 ## Ajustes rápidos
 Rodapé dos PDFs, prazo do alerta amarelo e qualidade das fotos: `js/config.js`.
