@@ -91,7 +91,7 @@ Views.home = () => {
       <div class="kpi warn" data-go="#/agenda?f=alerta"><b>${r.alerta}</b><span>Vencem em breve</span></div>
       <div class="kpi late" data-go="#/agenda?f=atrasados"><b>${r.atrasados}</b><span>Atrasados</span></div>
     </div>
-    <div class="strip">${IMG("detalhe_silhueta_carro")}${IMG("selo_qualidade_confianca_desempenho", `Qualidade <span class="dot">•</span> Confiança <span class="dot">•</span> Desempenho`)}</div>`;
+    <div class="strip">${IMG("detalhe_silhueta_carro")}${IMG("selo_qualidade_confianca_desempenho", window.CFG.OFICINA.frases.map(esc).join(` <span class="dot">•</span> `))}</div>`;
 };
 
 // ------------------------------------------------------------------
@@ -165,7 +165,7 @@ function clienteDetalhe(id) {
     </div>`;
 }
 
-function modalCliente(c, depois) {
+function modalCliente(c, depois, atalhos) {
   const novo = !c; c = c || {};
   openModal({
     title: novo ? "Novo cliente" : "Editar cliente",
@@ -181,26 +181,32 @@ function modalCliente(c, depois) {
         ${campo("Transmissão", "v_transmissao", "", { ph: "Ex.: Câmbio automático de 4 marchas" })}` : ""),
     buttons: [
       { label: "Cancelar" },
-      {
-        label: "Salvar", cls: "primary", onClick: async box => {
-          const f = coletar(box);
-          if (!f.nome.trim()) { toast("Informe o nome do cliente", "err"); return false; }
-          busy(true, "Salvando…");
-          try {
-            const salvo = await API.salvar("Clientes", { ...c, nome: f.nome.trim(), telefone: f.telefone.trim(), endereco: f.endereco.trim(), obs: f.obs.trim() });
-            if (novo && (f.v_modelo.trim() || f.v_placa.trim())) {
-              await API.salvar("Veiculos", { clienteId: salvo.id, marca: f.v_marca.trim(), modelo: f.v_modelo.trim(), cor: f.v_cor.trim(), ano: f.v_ano.trim(), placa: f.v_placa.trim().toUpperCase(), km: f.v_km.trim(), versao: f.v_versao.trim(), transmissao: f.v_transmissao.trim(), obs: "" });
-            }
-            toast("Cliente salvo", "ok");
-            if (depois) depois(salvo); else render();
-          } catch (e) { toast(e.message, "err"); return false; } finally { busy(false); }
-        }
-      }
+      { label: "Salvar", cls: "primary", onClick: box => salvarCli(box, null) },
+      ...(novo && atalhos ? [
+        { label: "Salvar e criar OS", onClick: box => salvarCli(box, "os") },
+        { label: "Salvar e criar orçamento", onClick: box => salvarCli(box, "orcamentos") }
+      ] : [])
     ]
   });
+
+  async function salvarCli(box, destino) {
+    const f = coletar(box);
+    if (!f.nome.trim()) { toast("Informe o nome do cliente", "err"); return false; }
+    busy(true, "Salvando…");
+    try {
+      const salvo = await API.salvar("Clientes", { ...c, nome: f.nome.trim(), telefone: f.telefone.trim(), endereco: f.endereco.trim(), obs: f.obs.trim() });
+      let vei = null;
+      if (novo && (f.v_modelo.trim() || f.v_placa.trim())) {
+        vei = await API.salvar("Veiculos", { clienteId: salvo.id, marca: f.v_marca.trim(), modelo: f.v_modelo.trim(), cor: f.v_cor.trim(), ano: f.v_ano.trim(), placa: f.v_placa.trim().toUpperCase(), km: f.v_km.trim(), versao: f.v_versao.trim(), transmissao: f.v_transmissao.trim(), obs: "" });
+      }
+      toast("Cliente salvo", "ok");
+      if (destino) { go(`#/${destino}/new?cliente=${salvo.id}${vei ? "&veiculo=" + vei.id : ""}`); return; }
+      if (depois) depois(salvo); else render();
+    } catch (e) { toast(e.message, "err"); return false; } finally { busy(false); }
+  }
 }
 
-function modalVeiculo(clienteId, v, depois) {
+function modalVeiculo(clienteId, v, depois, atalhos) {
   const novo = !v; v = v || {};
   openModal({
     title: novo ? "Novo veículo" : "Editar veículo",
@@ -212,25 +218,30 @@ function modalVeiculo(clienteId, v, depois) {
        ${campo("Observação (ex.: câmbio automático 4 marchas)", "obs", v.obs, { type: "textarea", rows: 2 })}`,
     buttons: [
       { label: "Cancelar" },
-      {
-        label: "Salvar", cls: "primary", onClick: async box => {
-          const f = coletar(box);
-          if (!f.modelo.trim() && !f.placa.trim()) { toast("Informe ao menos o modelo ou a placa", "err"); return false; }
-          busy(true, "Salvando…");
-          try {
-            const salvo = await API.salvar("Veiculos", { ...v, clienteId, marca: f.marca.trim(), modelo: f.modelo.trim(), cor: f.cor.trim(), ano: f.ano.trim(), placa: f.placa.trim().toUpperCase(), km: f.km.trim(), versao: f.versao.trim(), transmissao: f.transmissao.trim(), obs: f.obs.trim() });
-            toast("Veículo salvo", "ok");
-            if (depois) depois(salvo); else render();
-          } catch (e) { toast(e.message, "err"); return false; } finally { busy(false); }
-        }
-      }
+      { label: "Salvar", cls: "primary", onClick: box => salvarVei(box, null) },
+      ...(novo && atalhos ? [
+        { label: "Salvar e criar OS", onClick: box => salvarVei(box, "os") },
+        { label: "Salvar e criar orçamento", onClick: box => salvarVei(box, "orcamentos") }
+      ] : [])
     ]
   });
+
+  async function salvarVei(box, destino) {
+    const f = coletar(box);
+    if (!f.modelo.trim() && !f.placa.trim()) { toast("Informe ao menos o modelo ou a placa", "err"); return false; }
+    busy(true, "Salvando…");
+    try {
+      const salvo = await API.salvar("Veiculos", { ...v, clienteId, marca: f.marca.trim(), modelo: f.modelo.trim(), cor: f.cor.trim(), ano: f.ano.trim(), placa: f.placa.trim().toUpperCase(), km: f.km.trim(), versao: f.versao.trim(), transmissao: f.transmissao.trim(), obs: f.obs.trim() });
+      toast("Veículo salvo", "ok");
+      if (destino) { go(`#/${destino}/new?cliente=${clienteId}&veiculo=${salvo.id}`); return; }
+      if (depois) depois(salvo); else render();
+    } catch (e) { toast(e.message, "err"); return false; } finally { busy(false); }
+  }
 }
 
-A.novoCliente = () => modalCliente(null, c => go("#/clientes/" + c.id));
+A.novoCliente = () => modalCliente(null, c => go("#/clientes/" + c.id), true);
 A.editarCliente = el => modalCliente(API.cliente(el.dataset.id));
-A.novoVeiculo = el => modalVeiculo(el.dataset.id, null);
+A.novoVeiculo = el => modalVeiculo(el.dataset.id, null, null, true);
 A.editarVeiculo = el => { const v = API.veiculo(el.dataset.id); modalVeiculo(v.clienteId, v); };
 A.agendarCliente = el => modalAgenda({ clienteId: el.dataset.id });
 A.excluirVeiculo = async el => {
@@ -293,7 +304,7 @@ function osForm(id, q) {
     base = clone(base);
   }
   S.form = base || {
-    id: "", numero: API.proximoNumero("Ordens", "OS"), clienteId: (q && q.get("cliente")) || "", veiculoId: "",
+    id: "", numero: API.proximoNumero("Ordens", "OS"), clienteId: (q && q.get("cliente")) || "", veiculoId: (q && q.get("veiculo")) || "",
     entrada: hoje(), execIni: "", execFim: "", km: "", queixa: "", servicos: [], pecas: [], proxTroca: "",
     maoObra: "", descPct: "", pecasValor: "", total: 0, status: "Aberta", criado: ""
   };
@@ -301,8 +312,9 @@ function osForm(id, q) {
   if (!f.servicos) f.servicos = []; if (!f.pecas) f.pecas = [];
   if (f.clienteId && !f.veiculoId) {
     const vs = API.veiculosDe(f.clienteId);
-    if (vs.length === 1) { f.veiculoId = vs[0].id; if (!f.km) f.km = vs[0].km || ""; }
+    if (vs.length === 1) f.veiculoId = vs[0].id;
   }
+  if (!id && f.veiculoId && !f.km) f.km = (API.veiculo(f.veiculoId) || {}).km || "";
   S.redraw = () => { const y = window.scrollY; desenharOs(); window.scrollTo(0, y); };
   S.calc = () => {
     const mo = num(f.maoObra), p = num(f.descPct);
@@ -493,7 +505,7 @@ function orcForm(id, q) {
   let base = null;
   if (id) { base = API.porId("Orcamentos", id); if (!base) { go("#/orcamentos"); return; } base = clone(base); }
   S.form = base || {
-    id: "", numero: API.proximoNumero("Orcamentos", "ORC"), clienteId: (q && q.get("cliente")) || "", veiculoId: "",
+    id: "", numero: API.proximoNumero("Orcamentos", "ORC"), clienteId: (q && q.get("cliente")) || "", veiculoId: (q && q.get("veiculo")) || "",
     data: hoje(), validade: addDias(hoje(), 15), itens: [], obs: "", descPct: "", total: 0, status: "Pendente", criado: ""
   };
   const f = S.form;
@@ -1017,8 +1029,14 @@ Views.config = () => {
       <p class="small muted" style="margin-bottom:0">Depois de trocar, este aparelho continua conectado; outros aparelhos precisarão entrar de novo com a senha nova.</p>
     </div>
     <div class="card">${tit("car", "Dados da oficina (usados nos PDFs)")}
-      <img class="nome-img" src="assets/logo_nome.png" alt="${esc(O.nome)}" style="max-width:240px;margin:0 0 8px"><p class="small" style="margin:0">${esc(O.endereco)} — ${esc(O.cidade)}<br>${esc(O.telefone)}</p>
-      <p class="small muted">Para mudar, edite o arquivo <code>js/config.js</code>.</p>
+      <img class="nome-img" src="assets/logo_nome.png" alt="${esc(O.nome)}" style="max-width:240px;margin:0 0 10px">
+      <form id="form-oficina" autocomplete="off">
+        ${campo("Endereço", "endereco", O.endereco)}
+        ${campo("Bairro - Cidade/UF", "cidade", O.cidade)}
+        ${campo("Telefone", "telefone", O.telefone, { type: "tel", inputmode: "tel" })}
+        <div class="grid3">${campo("Frase 1 (rodapé)", "f1", O.frases[0])}${campo("Frase 2", "f2", O.frases[1])}${campo("Frase 3", "f3", O.frases[2])}</div>
+        <div class="row"><button type="submit" class="btn primary">Salvar dados</button><button type="button" class="btn" data-act="restaurarOficina">Restaurar padrão</button></div>
+      </form>
     </div>
     <div class="card">${tit("gear", "Resumo")}
       <table class="t"><tr><td>Clientes</td><td>${API.db.Clientes.length}</td></tr><tr><td>Veículos</td><td>${API.db.Veiculos.length}</td></tr>
@@ -1027,10 +1045,20 @@ Views.config = () => {
       <div class="row" style="margin-top:12px"><button class="btn" data-act="atualizar">Atualizar dados</button></div>
     </div>
     <div class="info">${IMG("icone_informacao", "ℹ️")}<div><b>No iPhone:</b> abra este endereço no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”. O app abre em tela cheia, com o ícone da RS.</div></div>
-    <div class="card">${tit("box", "Backup e sessão")}
-      <div class="row"><button class="btn" data-act="backup">Exportar backup (JSON)</button><button class="btn danger" data-act="sair">Sair</button></div>
-      <p class="small muted" style="margin-bottom:0">Versão ${esc(window.CFG.VERSAO)}. Os dados ficam na sua planilha do Google; este backup é uma cópia extra.</p>
+    <div class="card">${tit("box", "Sessão")}
+      <div class="row"><button class="btn danger" data-act="sair">Sair</button></div>
+      <p class="small muted" style="margin-bottom:0">Versão ${esc(window.CFG.VERSAO)}. Os dados ficam na sua planilha do Google.</p>
     </div>`;
+  $("#form-oficina").addEventListener("submit", e => {
+    e.preventDefault();
+    const f = coletar(e.target);
+    const dados = { endereco: f.endereco.trim(), cidade: f.cidade.trim(), telefone: f.telefone.trim(), frases: [f.f1, f.f2, f.f3].map(x => x.trim()) };
+    if (dados.frases.some(x => !x)) { toast("Preencha as três frases do rodapé", "err"); return; }
+    try { localStorage.setItem("rs_oficina", JSON.stringify(dados)); } catch (err) {}
+    Object.assign(window.CFG.OFICINA, dados);
+    toast("Dados salvos. Os próximos PDFs já saem com eles.", "ok");
+    desenharMenus(rotaAtual().nome);
+  });
   $("#form-senha").addEventListener("submit", async e => {
     e.preventDefault();
     const f = coletar(e.target);
@@ -1046,11 +1074,10 @@ Views.config = () => {
     } catch (err) { toast(err.message, "err"); } finally { busy(false); }
   });
 };
-A.backup = () => {
-  const blob = new Blob([JSON.stringify(API.db, null, 2)], { type: "application/json" });
-  const file = new File([blob], `backup-rs-oficina-${hoje()}.json`, { type: "application/json" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+A.restaurarOficina = () => {
+  try { localStorage.removeItem("rs_oficina"); } catch (e) {}
+  Object.assign(window.CFG.OFICINA, window.CFG.OFICINA_PADRAO, { frases: window.CFG.OFICINA_PADRAO.frases.slice() });
+  toast("Dados restaurados", "ok"); render();
 };
 A.sair = async () => {
   if (!(await confirmar("Sair deste aparelho?", "Sair"))) return;

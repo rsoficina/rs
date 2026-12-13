@@ -64,10 +64,17 @@ Sem o arquivo, o app mostra um símbolo de texto no lugar — nada quebra.
 - **Agendamentos:** **Calendário** mensal (pontos coloridos por dia, anel na data de entrega, toque no dia para ver e agendar)
   e **Lista** com filtros e barra de prazo. O sino avisa o que vence em breve ou está atrasado.
 - **Orçamentos / Relatórios com fotos / Serviços (catálogo):** como antes.
-- **Configurações:** **alterar senha**, backup em JSON, sair.
+- **Configurações:** **alterar senha**, **editar dados da oficina** (endereço, telefone e as 3 palavras do rodapé; ficam salvos neste aparelho e valem para os PDFs), sair.
 
 ## Ajustes rápidos
 Rodapé dos PDFs, prazo do alerta amarelo e qualidade das fotos: `js/config.js`.
 
 
 > **Atualizando de uma versão anterior:** cole o novo `Code.gs`, rode `setup` de novo e implante **nova versão**. A pasta "RS Oficina - PDFs enviados" não é mais usada e pode ser apagada.
+
+
+## Miniatura ao compartilhar o link
+No `index.html`, troque `https://SEU-USUARIO.github.io/SEU-REPOSITORIO/assets/miniatura.png` (linha `og:image`) pelo endereço real do seu GitHub Pages. O WhatsApp guarda a miniatura em cache; se não aparecer de primeira, tente com `?v=2` no fim do link.
+
+## Rodapé do PDF
+As 3 palavras (Qualidade • Confiança • Desempenho) são texto, não imagem: mude em Configurações. A imagem do rodapé (`assets/pdf/footer.jpg`) só tem a silhueta do carro e as faixas.

@@ -573,10 +573,11 @@ class Folha {
       // cabeçalho completo
       if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
       else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
-      if (A.logo) d.addImage(A.logo.data, "PNG", 8, (this.hdrH - 29) / 2, 29, 29, "i_logo", "FAST");
+      const lg = Math.min(29, this.hdrH - 6);                       // logo circular
+      if (A.logo) d.addImage(A.logo.data, "PNG", 9, (this.hdrH - lg) / 2, lg, lg, "i_logo", "FAST");
       if (A.nome) {
-        const p = d.getImageProperties(A.nome.data), nw = 84, nh = nw * p.height / p.width;
-        d.addImage(A.nome.data, "PNG", 41, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+        const p = d.getImageProperties(A.nome.data), nh = Math.min(this.hdrH - 8, 84 * p.height / p.width), nw = nh * p.width / p.height;
+        d.addImage(A.nome.data, "PNG", 9 + lg + 5, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
       }
     } else {
       // cabeçalho compacto: faixa escura com as cores da marca, logo e nome
@@ -610,7 +611,7 @@ class Folha {
     else { d.setFillColor(...C.escuro); d.rect(0, fy, W, this.ftrH, "F"); }
     const O = window.CFG.OFICINA;
     this.fonte(10, "bold"); this.cor(C.branco);
-    const pal = ["Qualidade", "Confiança", "Desempenho"];
+    const pal = O.frases || ["Qualidade", "Confiança", "Desempenho"];
     const xs = [78, 113, 150];
     pal.forEach((p, i) => d.text(p, xs[i], fy + 7.4));
     d.setFillColor(...C.am); d.rect(xs[1] - 5.5, fy + 3.2, 0.6, 5.2, "F"); d.rect(xs[2] - 5.5, fy + 3.2, 0.6, 5.2, "F");

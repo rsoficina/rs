@@ -23,7 +23,7 @@ function desenharMenus(nome) {
   $("#side").innerHTML = `
     <div class="brand"><img class="nome-img" src="assets/logo_nome.png" alt="Manutenção Automotiva RS"></div>
     <nav>${NAV.map(([r, ic, t]) => `<a class="${ativo(r)}" data-go="#/${r}">${svg(ic)}<span>${t}</span></a>`).join("")}</nav>
-    <div class="foot">Qualidade • Confiança • Desempenho</div>`;
+    <div class="foot">${window.CFG.OFICINA.frases.map(esc).join(" • ")}</div>`;
   const tabAtiva = ["", "clientes", "agenda", "os"].includes(nome) ? nome : "mais";
   $("#tabbar").innerHTML = TABS.map(([r, ic, t]) =>
     r === "mais"
