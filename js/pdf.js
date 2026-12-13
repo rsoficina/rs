@@ -573,13 +573,13 @@ class Folha {
       // cabeçalho completo
       if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
       else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
-      // logo + nome juntos, centralizados na parte cinza
-      const lg = Math.min(24, this.hdrH - 6);
-      let nh = 0, nw = 0;
-      if (A.nome) { const p = d.getImageProperties(A.nome.data); nh = Math.min(this.hdrH - 8, 74 * p.height / p.width); nw = nh * p.width / p.height; }
-      const gap = 5, x0 = (W - (lg + gap + nw)) / 2;
-      if (A.logo) d.addImage(A.logo.data, "PNG", x0, (this.hdrH - lg) / 2, lg, lg, "i_logo", "FAST");
-      if (A.nome) d.addImage(A.nome.data, "PNG", x0 + lg + gap, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+      // logo à esquerda; nome centralizado na parte cinza
+      const lg = Math.min(29, this.hdrH - 6);
+      if (A.logo) d.addImage(A.logo.data, "PNG", 9, (this.hdrH - lg) / 2, lg, lg, "i_logo", "FAST");
+      if (A.nome) {
+        const p = d.getImageProperties(A.nome.data), nh = Math.min(this.hdrH - 8, 80 * p.height / p.width), nw = nh * p.width / p.height;
+        d.addImage(A.nome.data, "PNG", (W - nw) / 2, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
+      }
     } else {
       // cabeçalho compacto: mesmo estilo (centro cinza, laterais pretas com faixas), logo + nome centralizados
       const sk = hh * 0.9, cinza = [92, 96, 104], pre = [11, 12, 15];
@@ -592,11 +592,9 @@ class Folha {
       par(bt - 11, 7, C.am); par(bt - 14.5, 2, [176, 179, 186]);
       d.setFillColor(...pre);
       d.lines([[W - bt, 0], [0, hh], [bt - sk - W, 0]], bt, 0, [1, 1], "F", true);
-      const lg = 13.4, nh = 12; let nw = 0;
-      if (A.nome) { const p = d.getImageProperties(A.nome.data); nw = nh * p.width / p.height; }
-      const gap = 3.5, x0 = (W - (lg + gap + nw)) / 2;
-      if (A.logo) d.addImage(A.logo.data, "PNG", x0, (hh - lg) / 2, lg, lg, "i_logo", "FAST");
-      if (A.nome) d.addImage(A.nome.data, "PNG", x0 + lg + gap, (hh - nh) / 2, nw, nh, "i_nome", "FAST");
+      const lg = 13.4, nh = 12;
+      if (A.logo) d.addImage(A.logo.data, "PNG", 6, (hh - lg) / 2, lg, lg, "i_logo", "FAST");
+      if (A.nome) { const p = d.getImageProperties(A.nome.data), nw = nh * p.width / p.height; d.addImage(A.nome.data, "PNG", (W - nw) / 2, (hh - nh) / 2, nw, nh, "i_nome", "FAST"); }
     }
     // barra de título
     const y0 = hh;
