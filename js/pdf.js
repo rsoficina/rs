@@ -573,27 +573,30 @@ class Folha {
       // cabeçalho completo
       if (A.header) d.addImage(A.header.data, "JPEG", 0, 0, W, this.hdrH, "i_header", "FAST");
       else { d.setFillColor(...C.escuro); d.rect(0, 0, W, this.hdrH, "F"); }
-      const lg = Math.min(29, this.hdrH - 6);                       // logo circular
-      if (A.logo) d.addImage(A.logo.data, "PNG", 9, (this.hdrH - lg) / 2, lg, lg, "i_logo", "FAST");
-      if (A.nome) {
-        const p = d.getImageProperties(A.nome.data), nh = Math.min(this.hdrH - 8, 84 * p.height / p.width), nw = nh * p.width / p.height;
-        d.addImage(A.nome.data, "PNG", 9 + lg + 5, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
-      }
+      // logo + nome juntos, centralizados na parte cinza
+      const lg = Math.min(24, this.hdrH - 6);
+      let nh = 0, nw = 0;
+      if (A.nome) { const p = d.getImageProperties(A.nome.data); nh = Math.min(this.hdrH - 8, 74 * p.height / p.width); nw = nh * p.width / p.height; }
+      const gap = 5, x0 = (W - (lg + gap + nw)) / 2;
+      if (A.logo) d.addImage(A.logo.data, "PNG", x0, (this.hdrH - lg) / 2, lg, lg, "i_logo", "FAST");
+      if (A.nome) d.addImage(A.nome.data, "PNG", x0 + lg + gap, (this.hdrH - nh) / 2, nw, nh, "i_nome", "FAST");
     } else {
-      // cabeçalho compacto: faixa escura com as cores da marca, logo e nome
-      d.setFillColor(...C.escuro); d.rect(0, 0, W, hh, "F");
-      d.setFillColor(...C.am);
-      d.lines([[17, 0], [-7, hh], [-10, 0]], 0, 0, [1, 1], "F", true);
-      d.setFillColor(170, 172, 178);
-      d.lines([[3.2, 0], [-7, hh], [-3.2, 0]], 19, 0, [1, 1], "F", true);
-      d.setFillColor(...C.am);
-      d.lines([[9, 0], [-7, hh], [-9, 0]], W - 22, 0, [1, 1], "F", true);
-      d.lines([[5, 0], [-7, hh], [-5, 0]], W - 9, 0, [1, 1], "F", true);
-      if (A.logo) d.addImage(A.logo.data, "PNG", 24, (hh - 13.4) / 2, 13.4, 13.4, "i_logo", "FAST");
-      if (A.nome) {
-        const p = d.getImageProperties(A.nome.data), nh = 12, nw = nh * p.width / p.height;
-        d.addImage(A.nome.data, "PNG", 42, (hh - nh) / 2, nw, nh, "i_nome", "FAST");
-      }
+      // cabeçalho compacto: mesmo estilo (centro cinza, laterais pretas com faixas), logo + nome centralizados
+      const sk = hh * 0.9, cinza = [92, 96, 104], pre = [11, 12, 15];
+      d.setFillColor(...cinza); d.rect(0, 0, W, hh, "F");
+      const par = (x, w, col) => { d.setFillColor(...col); d.lines([[w, 0], [-sk, hh], [-w, 0]], x, 0, [1, 1], "F", true); };
+      d.setFillColor(...pre);
+      d.lines([[32, 0], [-sk, hh], [-(32 - sk), 0]], 0, 0, [1, 1], "F", true);
+      par(32, 7, C.am); par(40.5, 2, [176, 179, 186]);
+      const bt = W - 12;                                           // início (no topo) do bloco preto da direita
+      par(bt - 11, 7, C.am); par(bt - 14.5, 2, [176, 179, 186]);
+      d.setFillColor(...pre);
+      d.lines([[W - bt, 0], [0, hh], [bt - sk - W, 0]], bt, 0, [1, 1], "F", true);
+      const lg = 13.4, nh = 12; let nw = 0;
+      if (A.nome) { const p = d.getImageProperties(A.nome.data); nw = nh * p.width / p.height; }
+      const gap = 3.5, x0 = (W - (lg + gap + nw)) / 2;
+      if (A.logo) d.addImage(A.logo.data, "PNG", x0, (hh - lg) / 2, lg, lg, "i_logo", "FAST");
+      if (A.nome) d.addImage(A.nome.data, "PNG", x0 + lg + gap, (hh - nh) / 2, nw, nh, "i_nome", "FAST");
     }
     // barra de título
     const y0 = hh;
@@ -602,9 +605,9 @@ class Folha {
     d.lines([[7, 0], [-4, this.barH], [-3, 0]], 0, y0, [1, 1], "F", true);            // faixa esquerda
     d.lines([[48, 0], [0, this.barH], [-53, 0]], 162 + 5, y0, [1, 1], "F", true);      // bloco direito
     this.fonte(15, "bolditalic"); this.cor(C.branco);
-    d.text(this.titulo, 14, y0 + 7.7);
+    d.text(this.titulo, PDF.M + 3, y0 + 7.7);
     const pn = String(pg).padStart(2, "0") + " / " + String(total).padStart(2, "0");
-    this.fonte(11.5, "bold"); this.cor(C.escuro); d.text(pn, W - 7, y0 + 7.4, { align: "right" });
+    this.fonte(11.5, "bold"); this.cor(C.escuro); d.text(pn, W - PDF.M - 3, y0 + 7.4, { align: "right" });
     // rodapé
     const fy = PDF.H - this.ftrH;
     if (A.footer) d.addImage(A.footer.data, "JPEG", 0, fy, W, this.ftrH, "i_footer", "FAST");
@@ -612,22 +615,22 @@ class Folha {
     const O = window.CFG.OFICINA;
     // frases do rodapé (1 a 3): dividem o espaço igualmente; se forem longas, diminuem a letra e, se preciso, quebram em 2 linhas
     const pal = (O.frases || []).map(x => String(x || "").trim()).filter(Boolean).slice(0, 3);
-    const x0 = 78, x1 = W - 17, n = pal.length || 1, slot = (x1 - x0) / n;
+    const x0 = 40, x1 = W - 40, n = pal.length || 1, slot = (x1 - x0) / n;
     this.cor(C.branco);
     pal.forEach((p, i) => {
       const x = x0 + i * slot, w = slot - (n > 1 ? 7 : 0);
       let tam = 10;
       while (tam > 7.5 && this.larg(p, tam, "bold") > w) tam -= 0.5;
-      if (this.larg(p, tam, "bold") <= w) { this.fonte(tam, "bold"); d.text(p, x, fy + 7.4); }
+      if (this.larg(p, tam, "bold") <= w) { this.fonte(tam, "bold"); d.text(p, x + slot / 2 - (n > 1 ? 3.5 : 0) / 2 * 0, fy + 7.4, { align: "center" }); }
       else {
         const ls = this.quebra(p, 7.5, "bold", w).slice(0, 2);
         this.fonte(7.5, "bold");
-        ls.forEach((l, k) => d.text(l, x, fy + (ls.length > 1 ? 4.9 + k * 3.1 : 7.4)));
+        ls.forEach((l, k) => d.text(l, x + slot / 2, fy + (ls.length > 1 ? 4.9 + k * 3.1 : 7.4), { align: "center" }));
       }
       if (i > 0) { d.setFillColor(...C.am); d.rect(x - 3.5, fy + 2.6, 0.6, 6.6, "F"); }
     });
     this.fonte(7, "normal"); this.cor([200, 200, 205]);
-    d.text(`${O.endereco} • ${O.cidade} • ${O.telefone}`, 78, fy + 12.3);
+    d.text(`${O.endereco} • ${O.cidade} • ${O.telefone}`, W / 2, fy + 12.3, { align: "center" });
   }
 
   // ---- paginação ----

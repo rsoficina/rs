@@ -18,7 +18,7 @@ window.CFG = {
   ALERTA_DIAS: 2,        // a partir de quantos dias do prazo o indicador fica amarelo
   FOTO_MAX_PX: 1280,     // lado maior da foto após compressão
   FOTO_QUALIDADE: 0.72,  // qualidade JPEG (0 a 1)
-  VERSAO: "1.3.1"
+  VERSAO: "1.4.0"
 };
 
 // Dados da oficina editados em Configurações (ficam salvos neste aparelho) substituem os acima.
